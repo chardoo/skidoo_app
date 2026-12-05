@@ -44,7 +44,12 @@ class ApiConfig {
   /// Each carries no trailing slash and no path: everything below appends to
   /// it, so a trailing slash makes `//api` and a path makes `/api/api`.
   static const String production = 'https://api.piccotechnologies.com';
-  static const String test = 'https://api.piccotechnologies.com';
+  // Not production. fced5fe overwrote this with the production host while
+  // clearing the old build-server URL out of the app, which left
+  // `--dart-define=USE_TEST_API` doing nothing at all: every test build talked
+  // to production, with nothing in the running app to say so. The deploy
+  // workflow health-checks this host, so it is the one `develop` serves.
+  static const String test = 'https://api-test.piccotechnologies.com';
 
   /// Whether this build points at the test deployment.
   ///
