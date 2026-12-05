@@ -13,10 +13,16 @@ abstract class CartRemoteDataSource {
   Future<void> saveImagesFree(List<Map<String, String>> items);
 
   /// POST /client/payments/initialize-images
+  ///
+  /// [platform] is what the app says it is running on — `'ios'` or nothing.
+  /// The server refuses a card checkout from an iPhone while photos are sold
+  /// through the App Store, and names the rail to use instead. See
+  /// `core/purchase/photo_checkout.dart`.
   Future<Map<String, dynamic>> initializeImages({
     required String email,
     required String clientId,
     required List<String> pictureIds,
+    String? platform,
   });
 
   /// POST /client/payments/complete-images
@@ -55,6 +61,29 @@ abstract class CartRemoteDataSource {
     required String orderToken,
     required String signedTransaction,
   });
+}
+
+/// The server's error envelope as an [app_ex.ApiException], code and all.
+///
+/// `{"success": false, "error": {"code": ..., "message": ..., "statusCode": ...}}`
+/// is the shape every endpoint here answers with. Parsed in one place because
+/// the alternative was four copies that each kept a different part of it: the
+/// checkout paths need `code` to tell WRONG_PAYMENT_RAIL (retry on the other
+/// rail, say nothing) from a real failure, and they need `message` because the
+/// server's own words — "this basket is more than a single App Store purchase
+/// can cover" — tell somebody what to do, which a status code does not.
+app_ex.ApiException _apiError(dio.DioException err, String fallback) {
+  final data = err.response?.data;
+  final error = data is Map ? data['error'] : null;
+  final message = error is Map ? error['message'] as String? : null;
+  final code = error is Map ? error['code'] as String? : null;
+  final status = err.response?.statusCode;
+  return app_ex.ApiException(
+    message ?? '$fallback ($status)',
+    statusCode: status,
+    code: code,
+    serverMessage: message,
+  );
 }
 
 class CartRemoteDataSourceImpl implements CartRemoteDataSource {
@@ -128,12 +157,20 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
     required String email,
     required String clientId,
     required List<String> pictureIds,
+    String? platform,
   }) async {
     try {
       final res = await _api.dio.post(
         '/client/payments/initialize-images',
-        data: jsonEncode(
-            {'email': email, 'clientId': clientId, 'pictureIds': pictureIds}),
+        data: jsonEncode({
+          'email': email,
+          'clientId': clientId,
+          'pictureIds': pictureIds,
+          // Omitted rather than sent as null off iOS: the server reads a
+          // missing field as "not an iPhone", which is what every other
+          // platform is.
+          if (platform != null) 'platform': platform,
+        }),
       );
       if (res.data == null) {
         throw const app_ex.ServerException('Initialize-images returned null.');
@@ -141,8 +178,10 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
       return res.data as Map<String, dynamic>;
     } on dio.DioException catch (err) {
       if (err.response == null) throw const app_ex.NetworkException();
-      throw app_ex.ServerException(
-          'Initialize-images failed: ${err.response?.statusCode}');
+      // Carries `error.code`, which is how WRONG_PAYMENT_RAIL reaches
+      // `PhotoCheckout` and gets retried on the other rail instead of being
+      // shown to somebody as a failure.
+      throw _apiError(err, 'Could not start this payment');
     } catch (e) {
       if (e is app_ex.NetworkException || e is app_ex.ServerException) rethrow;
       throw app_ex.ServerException('Unexpected error: $e');
@@ -230,11 +269,7 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
       // The server's own words where it has any: "this basket is more than a
       // single App Store purchase can cover" tells somebody what to do about
       // it, which a status code does not.
-      final data = err.response?.data;
-      final error = data is Map ? data['error'] : null;
-      final message = error is Map ? error['message'] as String? : null;
-      throw app_ex.ServerException(
-          message ?? 'Could not start this purchase (${err.response?.statusCode})');
+      throw _apiError(err, 'Could not start this purchase');
     } catch (e) {
       if (e is app_ex.NetworkException || e is app_ex.ServerException) rethrow;
       throw app_ex.ServerException('Unexpected error: $e');

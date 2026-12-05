@@ -1,0 +1,184 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jperg_app/core/error/exceptions.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
+import 'package:jperg_app/features/admin/data/models/app_config.dart';
+import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
+import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
+
+/// Which rail a photo purchase takes, off iOS and when the server disagrees.
+///
+/// These run on the test VM, where `Platform.isIOS` is false — so the App Store
+/// branch cannot be exercised here at all, and pretending otherwise with a
+/// platform override would only test the override. What *can* be pinned, and is
+/// the part that silently breaks, is the Paystack side: that it declares its
+/// platform, that it survives the switch moving under it, and that a refusal
+/// naming the other rail is retried rather than shown to somebody.
+///
+/// The iOS branch is covered on the server (`main/tests/test_photo_rail.py`
+/// pins which rail accepts which platform) and by buying a photo on a device.
+mixin _Unused {
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      throw UnimplementedError('${i.memberName} is not used here');
+}
+
+class _Repo with _Unused implements CartRepository {
+  _Repo({this.refuseFirstRail = false});
+
+  /// Answer the first card checkout with WRONG_PAYMENT_RAIL, as the server
+  /// does when the switch moved after this app last read `/config`.
+  final bool refuseFirstRail;
+
+  final List<String?> platformsSeen = [];
+  int initializeCalls = 0;
+
+  @override
+  Future<Map<String, dynamic>> initializeImages({
+    required String email,
+    required String clientId,
+    required List<String> pictureIds,
+    String? platform,
+  }) async {
+    initializeCalls++;
+    platformsSeen.add(platform);
+    if (refuseFirstRail && initializeCalls == 1) {
+      throw const ApiException(
+        'Photos are bought through the App Store on iPhone.',
+        statusCode: 409,
+        code: 'WRONG_PAYMENT_RAIL',
+        serverMessage: 'Photos are bought through the App Store on iPhone.',
+      );
+    }
+    return {
+      'authorization_url': 'https://checkout.paystack.com/abc',
+      'reference': 'ref-1',
+      'amount': 40,
+    };
+  }
+}
+
+void main() {
+  setUp(() {
+    AppConfigRepository.current = const AppConfig();
+  });
+
+  test('off iOS the rail is Paystack, whatever the switch says', () async {
+    for (final enabled in [true, false]) {
+      AppConfigRepository.current =
+          AppConfig(iosPhotoIapEnabled: enabled);
+      final rail = PhotoPaymentRail(_Repo());
+      expect(rail.usesAppStore, isFalse,
+          reason: 'the switch must not put a non-Apple platform on IAP');
+    }
+  });
+
+  test('a card checkout off iOS declares no platform', () async {
+    // The server reads a missing field as "not an iPhone". Sending "android"
+    // or an empty string would be a claim about a platform Apple's rules have
+    // nothing to say about, and one more thing for the server to normalise.
+    final repo = _Repo();
+    final outcome = await PhotoPaymentRail(repo).start(
+      clientId: 'buyer-1',
+      email: 'buyer@example.com',
+      pictureIds: const ['pic-1'],
+    );
+
+    expect(outcome, isA<RailPaystack>());
+    expect((outcome as RailPaystack).reference, 'ref-1');
+    expect(repo.platformsSeen, [null]);
+  });
+
+  test('a quote is not asked for off the App Store rail', () async {
+    // `iosQuote` is not stubbed, so reaching it throws UnimplementedError. The
+    // total off this rail *is* the sum of the prices and the caller has it
+    // already; a round trip to be told that is waste on every cart opening.
+    expect(await PhotoPaymentRail(_Repo()).quote(const ['pic-1']), isNull);
+  });
+
+  test('a device with no App Store rail is not retried onto one', () async {
+    // The retry exists for a stale switch on an iPhone. Off iOS there is no
+    // second rail to move to, and the server never asks a non-Apple platform
+    // to use one — so this arriving at all is a disagreement, and the useful
+    // thing is the server's own words rather than "the App Store is not
+    // available on this device", which is true and explains nothing.
+    final repo = _Repo(refuseFirstRail: true);
+    await expectLater(
+      PhotoPaymentRail(repo).start(
+        clientId: 'buyer-1',
+        email: 'buyer@example.com',
+        pictureIds: const ['pic-1'],
+      ),
+      throwsA(isA<ApiException>().having(
+          (e) => e.code, 'code', 'WRONG_PAYMENT_RAIL')),
+    );
+    expect(repo.initializeCalls, 1,
+        reason: 'retrying onto a rail this device lacks is never right');
+  });
+
+  test('a refusal that is not about the rail is not retried', () async {
+    // "This basket is more than a single App Store purchase can cover" is for
+    // the buyer to read and act on. Retrying it would double the round trips
+    // on every real failure and change nothing.
+    final repo = _ObstinateRepo();
+    await expectLater(
+      PhotoPaymentRail(repo).start(
+        clientId: 'buyer-1',
+        email: 'buyer@example.com',
+        pictureIds: const ['pic-1'],
+      ),
+      throwsA(isA<ApiException>()),
+    );
+    expect(repo.calls, 1);
+  });
+
+  test('a response missing its url is a failure, not an empty success',
+      () async {
+    final repo = _EmptyRepo();
+    await expectLater(
+      PhotoPaymentRail(repo).start(
+        clientId: 'buyer-1',
+        email: 'buyer@example.com',
+        pictureIds: const ['pic-1'],
+      ),
+      throwsA(isA<ServerException>()),
+    );
+  });
+
+  test('the ladder prefix is the one the server names', () {
+    // `main/app/services/ios_iap.py` builds product ids as `photos_00309`, and
+    // startup routes a replayed receipt by this prefix. A drift here sends
+    // photo receipts to the boost settler.
+    expect(PhotoPaymentRail.productPrefix, 'photos_');
+  });
+}
+
+class _ObstinateRepo with _Unused implements CartRepository {
+  int calls = 0;
+
+  @override
+  Future<Map<String, dynamic>> initializeImages({
+    required String email,
+    required String clientId,
+    required List<String> pictureIds,
+    String? platform,
+  }) async {
+    calls++;
+    throw const ApiException(
+      'This basket is too large.',
+      statusCode: 400,
+      code: 'BAD_REQUEST',
+      serverMessage: 'This basket is too large.',
+    );
+  }
+}
+
+class _EmptyRepo with _Unused implements CartRepository {
+  @override
+  Future<Map<String, dynamic>> initializeImages({
+    required String email,
+    required String clientId,
+    required List<String> pictureIds,
+    String? platform,
+  }) async =>
+      {'amount': 40};
+}

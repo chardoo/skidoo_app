@@ -16,7 +16,10 @@ import 'package:jperg_app/features/admin/data/repositories/app_config_repository
 import 'package:jperg_app/features/admin/data/repositories/app_config_watcher.dart';
 import 'package:jperg_app/services/auth_service.dart';
 import 'package:jperg_app/core/purchase/ios_store.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
+import 'package:jperg_app/core/utils/gallery_refresh_signal.dart';
 import 'package:jperg_app/features/ads/data/repositories/ads_repository.dart';
+import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
 import 'package:jperg_app/features/feedback/feedback_prompt.dart';
 import 'package:jperg_app/services/push_notification_service.dart';
 import 'package:jperg_app/features/settings/presentation/personalisation_prompt.dart';
@@ -99,15 +102,23 @@ void main() async {
 
   // Listen for App Store transactions from launch, not from the screen that
   // started one. StoreKit replays a purchase that was never finished —
-  // somebody paid for a boost, the app was killed before the server applied
-  // it, and the transaction comes back on the *next* launch. With nothing
-  // listening then, that buyer has paid for a boost they never got.
+  // somebody paid, the app was killed before the server applied it, and the
+  // transaction comes back on the *next* launch. With nothing listening then,
+  // that buyer has paid for something they never got.
   //
   // The order token Apple carries on the transaction is all the server needs:
-  // its pending payment row knows which request the boost was for.
+  // the pending payment row knows what the purchase was for.
   //
-  // iOS only, and a no-op elsewhere — a boost is the one thing sold through
-  // In-App Purchase. Photographs and bookings go through Paystack.
+  // **Two things are sold through In-App Purchase, and they settle in
+  // different services**, so a replayed transaction has to be sent to the
+  // right one. The product id says which — `photos_*` is a basket of
+  // photographs (main), `boost_tier*` is a boost (ads). Sending a photo
+  // receipt to the boost settler gets it refused, and the buyer who paid for
+  // nine photographs gets nothing while StoreKit takes that price point off
+  // sale on their phone. Bookings are not here at all: hiring a photographer
+  // is a real-world service under guideline 3.1.3(e) and settles on Paystack.
+  //
+  // iOS only, and a no-op elsewhere.
   if (IosStore.instance.isSupported) {
     IosStore.instance.start(resolver: (details) async {
       final token = OrderToken.of(details);
@@ -117,31 +128,53 @@ void main() async {
         await IosStore.instance.finish(details);
         return;
       }
+      final receipt = details.verificationData.serverVerificationData;
       try {
+        if (details.productID.startsWith(PhotoPaymentRail.productPrefix)) {
+          await sl<CartRepository>().iosVerify(
+            clientId: await sl<AuthService>().getUserId(),
+            orderToken: token,
+            signedTransaction: receipt,
+          );
+          // Granted — and only now may StoreKit stop replaying it.
+          await IosStore.instance.finish(details);
+          // The photos are in the gallery now. Which ids they were is the
+          // server's to know — the basket was recorded when the order was
+          // opened, in a session that may have ended — so the gallery is told
+          // to refetch rather than fed a list this launch does not have.
+          GalleryRefreshSignal.bump();
+          return;
+        }
         final outcome = await sl<AdsRepository>().settleIosBoost(
           orderToken: token,
-          signedTransaction: details.verificationData.serverVerificationData,
+          signedTransaction: receipt,
         );
         if (outcome != BoostSettleOutcome.retry) {
           await IosStore.instance.finish(details);
         }
       } catch (e) {
         // Left unfinished on purpose: StoreKit offers it again next launch,
-        // which is the behaviour that eventually delivers the boost.
-        debugPrint('[IAP] could not settle a replayed boost: $e');
+        // which is the behaviour that eventually delivers what was paid for.
+        debugPrint('[IAP] could not settle a replayed purchase '
+            '(${details.productID}): $e');
       }
     }).ignore();
 
     // And sweep what StoreKit is already holding, rather than waiting to be
     // offered it. The stream above covers a purchase made while the app is
     // running; it is not a dependable way to be re-offered one from a previous
-    // launch, and an unfinished transaction is not merely an undelivered boost
-    // — StoreKit refuses to sell the same product again while one exists, so
-    // it takes that tier off sale on this phone until it is cleared. That is
-    // the "I tap Pay and nothing happens at all" failure.
+    // launch, and an unfinished transaction is not merely an undelivered
+    // purchase — StoreKit refuses to sell the same product again while one
+    // exists, so it takes that product off sale on this phone until it is
+    // cleared. That is the "I tap Pay and nothing happens at all" failure.
+    //
+    // One sweep per product family, because each is scoped to the prefix it
+    // understands: a sweep that settled everything would send photo receipts
+    // to the boost endpoint, and a receipt finished by the wrong settler is
+    // the only evidence somebody paid.
     //
     // Deliberately not awaited: a buyer who opens the app is not waiting on a
-    // recovery sweep, and the boost sheet runs the same sweep before it buys.
+    // recovery sweep, and both buying screens run their own before they buy.
     unawaited(IosStore.instance.drainUnfinished(
       settle: (token, receipt) async =>
           await sl<AdsRepository>().settleIosBoost(
@@ -149,6 +182,23 @@ void main() async {
             signedTransaction: receipt,
           ) !=
           BoostSettleOutcome.retry,
+    ));
+    unawaited(IosStore.instance.drainUnfinished(
+      productPrefix: PhotoPaymentRail.productPrefix,
+      settle: (token, receipt) async {
+        try {
+          await sl<CartRepository>().iosVerify(
+            clientId: await sl<AuthService>().getUserId(),
+            orderToken: token,
+            signedTransaction: receipt,
+          );
+          GalleryRefreshSignal.bump();
+          return true;
+        } catch (e) {
+          debugPrint('[IAP] a held photo receipt did not settle: $e');
+          return false;
+        }
+      },
     ));
   }
 

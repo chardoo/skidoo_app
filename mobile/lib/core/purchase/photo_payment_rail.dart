@@ -1,0 +1,376 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+
+import 'package:jperg_app/core/di/service_locator.dart';
+import 'package:jperg_app/core/error/exceptions.dart';
+import 'package:jperg_app/core/purchase/ios_store.dart';
+import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
+import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
+
+/// Which rail a photo purchase takes, and taking it.
+///
+/// There are two, and which one applies is not a buying screen's business:
+///
+///   * **In-App Purchase**, on an iPhone, because Apple requires it for
+///     anything consumed inside the app (guideline 3.1.1);
+///   * **Paystack**, everywhere else, and on an iPhone when a superAdmin has
+///     switched App Store purchasing off.
+///
+/// This sits *below* `photo_checkout.dart`, which is the other half of the same
+/// idea at the other end: that file is how a screen asks for a purchase, and
+/// this is how the purchase is actually paid for. Everything selling a
+/// photograph goes through `CartBloc`, and `CartBloc` goes through here, so
+/// adding a rail or moving the switch touches one file and no screens.
+///
+/// **It never decides whether a purchase succeeded.** On the IAP rail the
+/// receipt is signed by Apple and verified on the server; this process is the
+/// one an attacker controls, so anything it concludes about its own purchases
+/// is worthless. All it does is carry the receipt to the server and report
+/// what the server said.
+///
+/// The switch, and why being wrong about it is cheap
+/// ─────────────────────────────────────────────────
+/// `AppConfigRepository.current.iosPhotoIapEnabled` is a copy of the switch
+/// from the last `/config` read, refreshed on resume. Somebody who has had the
+/// app open since before an admin threw it holds a stale copy and will start
+/// on the rail that used to be right.
+///
+/// So the copy only decides which rail to *try*, and the server decides what
+/// happens: it refuses a checkout on the wrong rail with `WRONG_PAYMENT_RAIL`,
+/// and [start] retries on the other one. The cost of a stale switch is one
+/// wasted round trip, never a purchase that cannot complete — which is what
+/// makes the switch effectively immediate for everybody rather than only for
+/// people who have relaunched since it moved.
+class PhotoPaymentRail {
+  PhotoPaymentRail(this._repository);
+
+  final CartRepository _repository;
+
+  /// The server's code for "right request, wrong rail". See the class note.
+  static const _wrongRail = 'WRONG_PAYMENT_RAIL';
+
+  /// What the app calls itself when the server asks. Only iOS is ever sent —
+  /// everything else is a platform Apple's rules have nothing to say about,
+  /// and the server reads a missing field as exactly that.
+  static const _iosPlatform = 'ios';
+
+  /// Products on the photo ladder. Boosts (`boost_tier*`) are a different
+  /// flow settled by a different service and must never come through here.
+  static const productPrefix = 'photos_';
+
+  /// Whether this device has an App Store rail at all, switch aside.
+  ///
+  /// Separate from [usesAppStore] because the two answer different questions: a
+  /// switched-off iPhone *has* the rail and is not using it, while an Android
+  /// phone does not have it and never will. Only the second is a reason to
+  /// refuse to retry — see [start].
+  bool get _canUseAppStore => !kIsWeb && Platform.isIOS;
+
+  /// Whether this device would use In-App Purchase for photos right now.
+  ///
+  /// Only ever true on an iPhone. Worth asking before drawing a total, because
+  /// on this rail the amount charged is not the sum of the photo prices — see
+  /// [quote].
+  bool get usesAppStore =>
+      _canUseAppStore && AppConfigRepository.current.iosPhotoIapEnabled;
+
+  /// What this basket will actually cost, when that is not the sum of its
+  /// prices.
+  ///
+  /// Null off the App Store rail, where the total *is* the sum and the caller
+  /// already has it. On it, the figure comes from the server rather than from
+  /// arithmetic here: a markup covers Apple's commission and the result is
+  /// rounded up to a price point Apple will sell, and a button that does its
+  /// own sums will eventually disagree with the sheet that follows it.
+  ///
+  /// Side-effect free, so opening a cart leaves no pending order behind.
+  Future<PhotoQuote?> quote(List<String> pictureIds) async {
+    if (!usesAppStore || pictureIds.isEmpty) return null;
+    try {
+      final data = _payload(await _repository.iosQuote(pictureIds: pictureIds));
+      return PhotoQuote(
+        charged: (data['charged'] as num?)?.toDouble() ?? 0,
+        subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0,
+        currency: data['currency'] as String? ?? 'USD',
+        productId: data['productId'] as String? ?? '',
+      );
+    } catch (e) {
+      // A price preview that cannot be fetched must not stop somebody buying.
+      // The caller falls back to showing the sum of the prices, and Apple's
+      // own sheet states the real figure before any money moves.
+      debugPrint('[PhotoRail] could not quote the basket: $e');
+      return null;
+    }
+  }
+
+  /// Buy [pictureIds], on whichever rail applies.
+  ///
+  /// Returns what the caller has to do next, which differs by rail:
+  /// [RailPaystack] carries a URL to open and a reference to settle afterwards;
+  /// [RailGranted] means it is already done and the photos are in the gallery.
+  /// [RailCancelled] is somebody backing out of Apple's sheet, which is an
+  /// ordinary thing to do and not an error to report as a failure.
+  ///
+  /// Throws what the rails throw — [NetworkException], [ServerException],
+  /// [StoreUnavailable] — for the caller to show.
+  Future<RailOutcome> start({
+    required String clientId,
+    required String email,
+    required List<String> pictureIds,
+  }) async {
+    final preferred = usesAppStore;
+    try {
+      return await _run(
+        appStore: preferred,
+        clientId: clientId,
+        email: email,
+        pictureIds: pictureIds,
+      );
+    } on ApiException catch (e) {
+      if (e.code != _wrongRail) rethrow;
+      // The copy of the switch was stale. Retry on the other rail — with two
+      // of them, "the other one" is the same answer as the `useRail` the
+      // server names, and cannot drift out of step with it.
+      //
+      // Once, deliberately. The server's own rule guarantees exactly one rail
+      // accepts a given platform, so a second refusal is a disagreement
+      // between client and server that retrying cannot settle.
+      //
+      // **Except onto a rail this device does not have.** Only an iPhone can
+      // reach the App Store, and the server never asks anything else to — a
+      // non-Apple platform is always Paystack-correct. So if that arrives
+      // anyway it is a disagreement, not a stale switch, and retrying would
+      // replace the server's explanation with "the App Store is not available
+      // on this device", which is true and tells the buyer nothing.
+      if (!preferred && !_canUseAppStore) rethrow;
+      debugPrint('[PhotoRail] the rail moved; retrying on '
+          '${preferred ? 'Paystack' : 'the App Store'}');
+      // And refresh the copy, so the next purchase starts on the right rail
+      // rather than making this round trip again. Not awaited: the buyer is
+      // waiting on their photos, not on a config read.
+      unawaited(_refreshTheSwitch());
+      return await _run(
+        appStore: !preferred,
+        clientId: clientId,
+        email: email,
+        pictureIds: pictureIds,
+      );
+    }
+  }
+
+  /// Re-read `/config` after the rail turned out to have moved.
+  ///
+  /// Through the locator rather than a constructor argument because it is a
+  /// repair, not a dependency: everything this class is *for* works without
+  /// it. Swallows everything for the same reason — a failed refresh leaves the
+  /// retry above to catch the next one.
+  Future<void> _refreshTheSwitch() async {
+    try {
+      if (sl.isRegistered<AppConfigRepository>()) {
+        await sl<AppConfigRepository>().fetch();
+      }
+    } catch (e) {
+      debugPrint('[PhotoRail] could not refresh the rail switch: $e');
+    }
+  }
+
+  Future<RailOutcome> _run({
+    required bool appStore,
+    required String clientId,
+    required String email,
+    required List<String> pictureIds,
+  }) async {
+    if (appStore) {
+      return _buyThroughAppStore(clientId: clientId, pictureIds: pictureIds);
+    }
+    final data = _payload(await _repository.initializeImages(
+      email: email,
+      clientId: clientId,
+      pictureIds: pictureIds,
+      // Sent only on an iPhone. It is what lets the server refuse this rail
+      // when IAP is the correct one — see `main/app/utils/photo_rail.py` on
+      // what the client's word is worth here.
+      platform: _canUseAppStore ? _iosPlatform : null,
+    ));
+    final url = data['authorization_url'] as String?;
+    final reference = data['reference'] as String?;
+    if (url == null || reference == null) {
+      throw const ServerException('Invalid payment response.');
+    }
+    return RailPaystack(
+      authorizationUrl: url,
+      reference: reference,
+      amount: (data['amount'] as num?)?.toDouble() ?? 0,
+    );
+  }
+
+  /// The steps Apple's rail takes, in the only order that is safe.
+  ///
+  /// Agree the basket, buy the product the server named, hand the receipt back,
+  /// and only *then* tell StoreKit the transaction is settled. Finishing it any
+  /// earlier is the one irreversible mistake available here: StoreKit forgets
+  /// the transaction, the buyer has paid, and nothing is left to prove it.
+  Future<RailOutcome> _buyThroughAppStore({
+    required String clientId,
+    required List<String> pictureIds,
+  }) async {
+    if (!await IosStore.instance.available()) {
+      throw const StoreUnavailable(
+          'The App Store is not available on this device');
+    }
+
+    // Clear anything StoreKit is still holding first. An unsettled receipt is
+    // not merely an undelivered basket — StoreKit refuses to sell the same
+    // product again while one exists, so it takes that price point off sale on
+    // this phone. Somebody buying two baskets that round to the same rung hits
+    // that on the second one, and the symptom is a Buy button that does
+    // nothing at all.
+    await drainHeld(clientId);
+
+    final intent = _payload(await _repository.iosIntent(
+      clientId: clientId,
+      pictureIds: pictureIds,
+    ));
+    final productId = intent['productId'] as String?;
+    final orderToken = intent['orderToken'] as String?;
+    if (productId == null || orderToken == null) {
+      throw const ServerException('Invalid purchase response.');
+    }
+
+    final PurchaseDetails purchase;
+    try {
+      purchase = await IosStore.instance
+          .buy(productId: productId, orderToken: orderToken);
+    } on PurchaseCancelled {
+      // The pending order is left behind on purpose. It grants nothing on its
+      // own, and a buyer who changes their mind twice should not be the reason
+      // a basket cannot be re-quoted.
+      return const RailCancelled();
+    }
+
+    final count = await _settle(
+      clientId: clientId,
+      orderToken: orderToken,
+      purchase: purchase,
+    );
+    return RailGranted(count);
+  }
+
+  /// Verify with the server, then finish the transaction. In that order.
+  Future<int> _settle({
+    required String clientId,
+    required String orderToken,
+    required PurchaseDetails purchase,
+  }) async {
+    final result = _payload(await _repository.iosVerify(
+      clientId: clientId,
+      orderToken: orderToken,
+      signedTransaction: purchase.verificationData.serverVerificationData,
+    ));
+    // Granted. Now, and only now, StoreKit may stop replaying it.
+    await IosStore.instance.finish(purchase);
+    final paid = result['paidImages'];
+    return paid is Map ? (paid['count'] as num?)?.toInt() ?? 0 : 0;
+  }
+
+  /// Settle every photo receipt StoreKit is holding from an earlier launch.
+  ///
+  /// Scoped to [productPrefix]: a held *boost* receipt belongs to the ads
+  /// service and is swept elsewhere. Settling one here would send it to an
+  /// endpoint that cannot verify it, and finishing it would destroy the only
+  /// evidence somebody paid for it.
+  ///
+  /// Public because startup runs the same sweep — see `main.dart`, which cannot
+  /// wait for somebody to open a cart before recovering a purchase they made
+  /// on a previous launch.
+  Future<int> drainHeld(String clientId) =>
+      IosStore.instance.drainUnfinished(
+        productPrefix: productPrefix,
+        settle: (token, receipt) async {
+          try {
+            await _repository.iosVerify(
+              clientId: clientId,
+              orderToken: token,
+              signedTransaction: receipt,
+            );
+            return true;
+          } catch (e) {
+            // Left unfinished. StoreKit offers it again next launch, which is
+            // the behaviour that eventually delivers the photos.
+            debugPrint('[PhotoRail] a held receipt did not settle: $e');
+            return false;
+          }
+        },
+      );
+
+  /// The `data` envelope, or the body itself where there is none.
+  ///
+  /// Endpoints here are inconsistent about it — `/ios/intent` answers flat
+  /// while most of the API wraps — so unwrapping once beats four call sites
+  /// each guessing.
+  Map<String, dynamic> _payload(Map<String, dynamic> body) {
+    final data = body['data'];
+    return data is Map<String, dynamic> ? data : body;
+  }
+}
+
+/// What the App Store will charge for a basket, and what it is made of.
+class PhotoQuote {
+  const PhotoQuote({
+    required this.charged,
+    required this.subtotal,
+    required this.currency,
+    required this.productId,
+  });
+
+  /// What Apple takes, in [currency]. Always at least [subtotal].
+  final double charged;
+
+  /// The sum of the creators' prices, converted into [currency].
+  final double subtotal;
+
+  /// Apple's ladder currency — US dollars. Not the currency the photos are
+  /// priced in, and not necessarily the one the buyer's card is billed in:
+  /// Apple equalises the price point into every storefront it operates.
+  final String currency;
+
+  final String productId;
+
+  /// Everything above the creators' prices — Apple's commission and the
+  /// rounding up to a sellable price point.
+  double get added => charged - subtotal;
+}
+
+/// What a caller has to do after [PhotoPaymentRail.start].
+sealed class RailOutcome {
+  const RailOutcome();
+}
+
+/// Open [authorizationUrl], then settle [reference] with `completeImages`.
+class RailPaystack extends RailOutcome {
+  const RailPaystack({
+    required this.authorizationUrl,
+    required this.reference,
+    required this.amount,
+  });
+
+  final String authorizationUrl;
+  final String reference;
+  final double amount;
+}
+
+/// Paid and granted — the photos are in the gallery. Nothing else to do.
+class RailGranted extends RailOutcome {
+  const RailGranted(this.count);
+
+  /// How many photos were newly granted.
+  final int count;
+}
+
+/// The buyer backed out of Apple's sheet. Not an error.
+class RailCancelled extends RailOutcome {
+  const RailCancelled();
+}

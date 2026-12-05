@@ -47,6 +47,7 @@ import 'package:jperg_app/features/auth/presentation/bloc/login/login_bloc.dart'
 import 'package:jperg_app/features/auth/presentation/bloc/signup/signup_bloc.dart';
 import 'package:jperg_app/features/cart/data/datasources/cart_remote_data_source.dart';
 import 'package:jperg_app/features/cart/data/repositories/cart_repository_impl.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
 import 'package:jperg_app/features/cart/domain/usecases/complete_payment_usecase.dart';
 import 'package:jperg_app/features/cart/domain/usecases/download_image_usecase.dart';
@@ -310,9 +311,16 @@ Future<void> setupServiceLocator() async {
   sl.registerSingleton<SaveImagesForFreeUseCase>(
       SaveImagesForFreeUseCase(sl<CartRepository>()));
 
+  // The one thing that decides which rail a photo purchase takes. Every screen
+  // that sells a photograph goes through CartBloc, and CartBloc through this —
+  // see core/purchase/photo_payment_rail.dart.
+  sl.registerSingleton<PhotoPaymentRail>(
+      PhotoPaymentRail(sl<CartRepository>()));
+
   sl.registerSingleton<CartBloc>(CartBloc(
     repository: sl<CartRepository>(),
     downloadImageUseCase: sl<DownloadImageUseCase>(),
+    rail: sl<PhotoPaymentRail>(),
   ));
 
   // ── Photographers feature ─────────────────────────────────────────────────

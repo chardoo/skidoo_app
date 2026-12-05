@@ -65,10 +65,14 @@ class CartRepositoryImpl implements CartRepository {
     required String email,
     required String clientId,
     required List<String> pictureIds,
+    String? platform,
   }) async {
     try {
       return await _remoteDataSource.initializeImages(
-          email: email, clientId: clientId, pictureIds: pictureIds);
+          email: email,
+          clientId: clientId,
+          pictureIds: pictureIds,
+          platform: platform);
     } on NetworkException {
       rethrow;
     } on ServerException {
@@ -93,6 +97,63 @@ class CartRepositoryImpl implements CartRepository {
       rethrow;
     } catch (e) {
       throw ServerException('Complete-images error: $e');
+    }
+  }
+
+  // ── Buying on an iPhone ───────────────────────────────────────────────────
+  //
+  // Straight passthroughs. The rail these belong to, and when to use it, is
+  // `core/purchase/photo_checkout.dart`'s decision, not this layer's.
+
+  @override
+  Future<Map<String, dynamic>> iosQuote({
+    required List<String> pictureIds,
+  }) async {
+    try {
+      return await _remoteDataSource.iosQuote(pictureIds: pictureIds);
+    } on NetworkException {
+      rethrow;
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      throw ServerException('iOS quote error: $e');
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> iosIntent({
+    required String clientId,
+    required List<String> pictureIds,
+  }) async {
+    try {
+      return await _remoteDataSource.iosIntent(
+          clientId: clientId, pictureIds: pictureIds);
+    } on NetworkException {
+      rethrow;
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      throw ServerException('iOS intent error: $e');
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> iosVerify({
+    required String clientId,
+    required String orderToken,
+    required String signedTransaction,
+  }) async {
+    try {
+      return await _remoteDataSource.iosVerify(
+          clientId: clientId,
+          orderToken: orderToken,
+          signedTransaction: signedTransaction);
+    } on NetworkException {
+      rethrow;
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      throw ServerException('iOS verify error: $e');
     }
   }
 }

@@ -4,6 +4,8 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
 import 'package:jperg_app/core/error/exceptions.dart';
+import 'package:jperg_app/core/purchase/ios_store.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/core/utils/gallery_refresh_signal.dart';
 import 'package:jperg_app/features/gallery/data/purchased_photos.dart';
 import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
@@ -20,13 +22,20 @@ class CartBloc extends Bloc<CartEvent, CartState> {
   /// [_onPaymentInitiated].
   final CartRepository _repository;
 
+  /// Which rail this basket is paid on, and the whole of that decision. The
+  /// bloc does not know whether it is talking to Apple or to Paystack — see
+  /// core/purchase/photo_payment_rail.dart.
+  final PhotoPaymentRail _rail;
+
   final DownloadImageUseCase _downloadImageUseCase;
   final AuthService _authService;
 
   CartBloc({
     required CartRepository repository,
     required DownloadImageUseCase downloadImageUseCase,
+    required PhotoPaymentRail rail,
   })  : _repository = repository,
+        _rail = rail,
         _downloadImageUseCase = downloadImageUseCase,
         _authService = sl<AuthService>(),
         super(const CartState()) {
@@ -99,30 +108,69 @@ class CartBloc extends Bloc<CartEvent, CartState> {
       // instead removes the amount from the client altogether: the price of a
       // photo is the server's to know, and the total is now checked against
       // it again at completion.
-      final response = await _repository.initializeImages(
-        email: email,
+      //
+      // Which rail it is paid on is [PhotoPaymentRail]'s decision. On an iPhone
+      // with App Store purchasing on, the whole purchase finishes inside this
+      // call and there is no URL to open — so there are two shapes of success
+      // here rather than one.
+      final outcome = await _rail.start(
         clientId: clientId,
+        email: email,
         pictureIds: state.items.map((i) => i.id).toList(),
       );
-      final authUrl = response['authorization_url'] as String?;
-      final referenceId = response['reference'] as String?;
-      if (authUrl == null || referenceId == null) {
-        emit(state.copyWith(
-            status: CartStatus.paymentFailure,
-            errorMessage: 'Invalid payment response.'));
-        return;
+
+      switch (outcome) {
+        case RailPaystack(
+            authorizationUrl: final authUrl,
+            reference: final referenceId,
+          ):
+          emit(state.copyWith(
+            status: CartStatus.paymentInitiated,
+            paymentUrl: authUrl,
+            referenceId: referenceId,
+          ));
+
+        case RailGranted(count: final count):
+          // Apple took the payment and the server has already granted the
+          // photos, so this skips the whole /complete-images step the card
+          // rail needs. Everything that step does for the rest of the app
+          // still has to happen here.
+          GalleryRefreshSignal.bump();
+          purchasedPhotosOrNull()?.add([for (final item in state.items) item.id]);
+          emit(state.copyWith(
+            status: CartStatus.paymentSuccess,
+            items: [],
+            totalAmount: 0,
+            referenceId: '',
+            successMessage: count == 1
+                ? 'Payment successful! Check your Gallery.'
+                : 'Payment successful! $count photos are in your Gallery.',
+          ));
+
+        case RailCancelled():
+          // Backing out of Apple's sheet is the same event as closing the
+          // Paystack page without paying, and [paymentAbandoned] already means
+          // exactly that: keep the basket, say nothing.
+          emit(state.copyWith(
+              status: CartStatus.paymentAbandoned, clearMessages: true));
       }
-      emit(state.copyWith(
-        status: CartStatus.paymentInitiated,
-        paymentUrl: authUrl,
-        referenceId: referenceId,
-      ));
     } on NetworkException catch (e) {
       emit(state.copyWith(
           status: CartStatus.paymentFailure, errorMessage: e.message));
     } on ServerException catch (e) {
       emit(state.copyWith(
           status: CartStatus.paymentFailure, errorMessage: e.message));
+    } on StoreUnavailable catch (e) {
+      // The App Store itself cannot sell this — purchasing restricted by
+      // Screen Time, or a price point missing from App Store Connect. Its own
+      // message says which, and "Payment failed" would say neither.
+      emit(state.copyWith(
+          status: CartStatus.paymentFailure, errorMessage: e.message));
+    } on PurchaseStillSettling {
+      emit(state.copyWith(
+          status: CartStatus.paymentFailure,
+          errorMessage: 'An earlier purchase is still being confirmed. '
+              'Please try again in a moment.'));
     } catch (e) {
       emit(state.copyWith(
           status: CartStatus.paymentFailure,

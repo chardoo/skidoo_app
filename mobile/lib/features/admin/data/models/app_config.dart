@@ -36,6 +36,8 @@ class AppConfig {
     this.premiumName = 'Premium',
     this.premiumEnabled = false,
     this.premiumDeliveryHours = 48,
+    this.iosPhotoIapEnabled = true,
+    this.iosPriceMarkupPercent = 0,
   });
 
   /// Whether ad slots appear in the home feed.
@@ -111,6 +113,27 @@ class AppConfig {
   /// have read the rules page.
   final int premiumDeliveryHours;
 
+  /// Whether photographs on an iPhone are bought through the App Store.
+  ///
+  /// Off, and iPhone photo checkout falls back to Paystack like every other
+  /// platform. Thrown in the admin panel, so it can move while the app is
+  /// running — see `core/purchase/photo_checkout.dart`, which treats this as
+  /// which rail to *try* rather than as the answer. The server decides, and
+  /// refuses a checkout on the wrong rail with the right one named, so a stale
+  /// copy of this costs one round trip rather than a purchase that cannot
+  /// complete.
+  ///
+  /// **Defaults to true**, which is also what it falls back to when `/config`
+  /// cannot be reached: the rail Apple requires is the safe guess, and
+  /// quietly sending iPhone buyers to Paystack is what gets an app rejected.
+  final bool iosPhotoIapEnabled;
+
+  /// The share Apple takes of an App Store purchase, which an iOS basket is
+  /// grossed up by. Carried so a checkout screen can explain why the total is
+  /// not the sum of the prices on the photos; the figure itself always comes
+  /// from the server's quote, never from arithmetic done here.
+  final int iosPriceMarkupPercent;
+
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final data = json['data'] is Map<String, dynamic>
         ? json['data'] as Map<String, dynamic>
@@ -158,6 +181,11 @@ class AppConfig {
             premium is Map<String, dynamic> ? premium['delivery_hours'] : null;
         return (hours as num?)?.toInt() ?? 48;
       }(),
+      // True when absent, matching the field's own default: a server too old
+      // to send this is one where photos were only ever sold through IAP.
+      iosPhotoIapEnabled: data['ios_photo_iap_enabled'] as bool? ?? true,
+      iosPriceMarkupPercent:
+          (data['ios_price_markup_percent'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -174,6 +202,8 @@ class AppConfig {
         'feedback_prompt_after_days': feedbackPromptAfterDays,
         'feedback_prompt_repeat_days': feedbackPromptRepeatDays,
         'content_tags': contentTags,
+        'ios_photo_iap_enabled': iosPhotoIapEnabled,
+        'ios_price_markup_percent': iosPriceMarkupPercent,
       };
 
   AppConfig copyWith({
@@ -185,6 +215,8 @@ class AppConfig {
     bool? commentsEnabled,
     double? minCampaignBudgetGhs,
     List<String>? contentTags,
+    bool? iosPhotoIapEnabled,
+    int? iosPriceMarkupPercent,
   }) {
     return AppConfig(
       adsEnabled: adsEnabled ?? this.adsEnabled,
@@ -196,6 +228,9 @@ class AppConfig {
       commentsEnabled: commentsEnabled ?? this.commentsEnabled,
       minCampaignBudgetGhs: minCampaignBudgetGhs ?? this.minCampaignBudgetGhs,
       contentTags: contentTags ?? this.contentTags,
+      iosPhotoIapEnabled: iosPhotoIapEnabled ?? this.iosPhotoIapEnabled,
+      iosPriceMarkupPercent:
+          iosPriceMarkupPercent ?? this.iosPriceMarkupPercent,
     );
   }
 }

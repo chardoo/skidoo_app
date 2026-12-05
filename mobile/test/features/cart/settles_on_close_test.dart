@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:jperg_app/core/error/exceptions.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
 import 'package:jperg_app/features/cart/domain/usecases/download_image_usecase.dart';
 import 'package:jperg_app/features/cart/presentation/bloc/cart_bloc.dart';
@@ -77,6 +78,11 @@ CartBloc blocWith(_Repo repo) {
   return CartBloc(
     repository: repo,
     downloadImageUseCase: DownloadImageUseCase(repo),
+    // A real rail over the stub repository. These tests are about settling a
+    // basket *after* a payment, so which rail took it is beside the point —
+    // and off iOS the rail is Paystack with no App Store call in it, which is
+    // what the stub answers.
+    rail: PhotoPaymentRail(repo),
   )..add(CartItemsReplaced([photo('pic-1')]));
 }
 

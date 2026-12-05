@@ -16,7 +16,10 @@ import 'package:jperg_app/features/ads/presentation/pages/ads_checkout_page.dart
 import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
 import 'package:jperg_app/features/gallery/data/purchased_photos.dart';
 import 'package:jperg_app/features/home/presentation/bloc/home_bloc.dart';
+import 'package:jperg_app/core/error/exceptions.dart';
+import 'package:jperg_app/core/purchase/ios_store.dart';
 import 'package:jperg_app/core/purchase/paid_gallery_route.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/core/purchase/photo_ownership.dart';
 import 'package:jperg_app/core/purchase/photo_price_badge.dart';
 import 'package:jperg_app/models/photos/Photo.dart';
@@ -107,25 +110,34 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
       final email = await authService.getEmail();
       final clientId = await authService.getUserId();
 
-      final result = await sl<CartRepository>().initializeImages(
+      // Which rail this is paid on is [PhotoPaymentRail]'s decision, not this
+      // screen's — on an iPhone with App Store purchasing on, the purchase
+      // finishes inside this call and there is no page to push.
+      final outcome = await sl<PhotoPaymentRail>().start(
         email: email,
         clientId: clientId,
         // Flutter does not calculate total — backend derives it from pictureIds.
         pictureIds: paidPhotos.map((p) => p.id).toList(),
       );
 
-      final authUrl = result['authorization_url'] as String?;
-      final reference = result['reference'] as String?;
-      final amount = (result['amount'] as num?)?.toDouble() ?? 0;
-
-      if (authUrl == null || reference == null) {
-        if (mounted) {
-          _showSnack(context, 'Could not start payment. Please try again.',
-              isError: true);
-          setState(() => _paymentLoading = false);
-        }
+      if (outcome is RailCancelled) {
+        // Backing out of Apple's sheet. Nothing to say about it.
+        if (mounted) setState(() => _paymentLoading = false);
         return;
       }
+
+      if (outcome is RailGranted) {
+        // Already paid and already granted, so the settle-and-open half of
+        // [_completePayment] still has to run while the verify half must not:
+        // there is no Paystack reference to check and the photos are ours.
+        await _finishGrantedPurchase(paidPhotos, freePhotos);
+        return;
+      }
+
+      final paystack = outcome as RailPaystack;
+      final authUrl = paystack.authorizationUrl;
+      final reference = paystack.reference;
+      final amount = paystack.amount;
 
       if (!mounted) return;
       setState(() => _paymentLoading = false);
@@ -154,9 +166,42 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
     } catch (e) {
       if (mounted) {
         setState(() => _paymentLoading = false);
-        _showSnack(context, 'Payment failed. Please try again.', isError: true);
+        // The server's and the App Store's own words where there are any: "this
+        // basket is more than a single App Store purchase can cover" tells
+        // somebody what to do about it, and "Payment failed" does not.
+        final message = switch (e) {
+          ApiException(serverMessage: final m?) => m,
+          ServerException(message: final m) => m,
+          StoreUnavailable(message: final m) => m,
+          NetworkException(message: final m) => m,
+          _ => 'Payment failed. Please try again.',
+        };
+        _showSnack(context, message, isError: true);
       }
     }
+  }
+
+  /// The tail of a purchase that is already paid *and* already granted.
+  ///
+  /// The App Store rail has no reference to verify — the server granted the
+  /// photos when it checked Apple's signature — so this is
+  /// [_completePayment]'s second half on its own. Kept beside it rather than
+  /// folded into it with a flag: "settle this reference" and "nothing to
+  /// settle" are different operations that happen to end in the same place.
+  Future<void> _finishGrantedPurchase(
+    List<Photo> paidPhotos,
+    List<Photo> freePhotos,
+  ) async {
+    purchasedPhotosOrNull()?.add([for (final p in paidPhotos) p.id]);
+    GalleryRefreshSignal.bump();
+
+    if (!mounted) return;
+    setState(() => _paymentLoading = false);
+
+    if (freePhotos.isNotEmpty) {
+      context.read<HomeBloc>().add(HomeFreeImagesSaved(freePhotos));
+    }
+    openPaidGallery(context);
   }
 
   Future<void> _completePayment(
