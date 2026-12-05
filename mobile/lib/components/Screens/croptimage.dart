@@ -27,20 +27,43 @@ class _CropImagesState extends State<CropImages> {
         children: [
           Crop(
             image: widget.file,
-            initialAreaBuilder: (rect) => Rect.fromLTRB(
-              rect.left + 50,
-              rect.top + 150,
-              rect.right - 50,
-              rect.bottom - 150,
+            // crop_your_image 2.x replaced `initialAreaBuilder` with
+            // `initialRectBuilder`, which takes the image's rect as well as
+            // the viewport's. The inset below is in viewport coordinates, as
+            // it was before, so `imageRect` is unused.
+            initialRectBuilder: InitialRectBuilder.withBuilder(
+              (viewportRect, imageRect) => Rect.fromLTRB(
+                viewportRect.left + 50,
+                viewportRect.top + 150,
+                viewportRect.right - 50,
+                viewportRect.bottom - 150,
+              ),
             ),
             controller: _cropController,
-            onCropped: (image) async {
+            onCropped: (result) async {
               // Capture navigator before async gaps to avoid using
               // a stale BuildContext after the widget may be unmounted.
               final navigator = Navigator.of(context);
+
+              // 2.x reports failure as a value where 0.7 could only hand back
+              // bytes. Worth handling rather than ignoring: the spinner below
+              // is only ever cleared by leaving this screen, so a silent
+              // failure would leave the button dead and the user stuck.
+              if (result is! CropSuccess) {
+                if (!mounted) return;
+                setState(() => _isCropping = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('That crop did not work. Please try again.'),
+                  ),
+                );
+                return;
+              }
+
               final dir = await getApplicationDocumentsDirectory();
               final filePath = '${dir.path}/imagefedff.png';
-              final savedFile = await File(filePath).writeAsBytes(image);
+              final savedFile =
+                  await File(filePath).writeAsBytes(result.croppedImage);
               widget.onImageCropped?.call(savedFile.path);
               if (mounted) {
                 // This screen and the picker beneath it, but only as far as

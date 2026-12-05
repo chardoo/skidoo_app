@@ -134,8 +134,12 @@ class EncryptedPayload {
 ///   e2ee.ik_peer.<userId>     — cached peer identity key (base64url)
 ///   e2ee.cached_bundle.<uid>  — {ik, spkId} for Phase 6 invalidation
 class E2eeService {
+  // No `aOptions`. `encryptedSharedPreferences` was ignored from
+  // flutter_secure_storage 10 and removed in 11, and this was the last place
+  // still passing it — auth_service.dart dropped it during the 10.x move and
+  // explains why at length. Removing it changes no behaviour on 10 and is
+  // required to compile on 11.
   static const _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
   );
 

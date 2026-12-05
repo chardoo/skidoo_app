@@ -233,11 +233,16 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
         throw app_ex.ServerException('Download failed: ${response.statusCode}');
       }
       final bytes = Uint8List.fromList(response.data as List<int>);
+      // No album path on purpose. saver_gallery 5.x replaced the Android-only
+      // `androidRelativePath` with `albumPath`, which is *also* used on iOS as
+      // an album name — passing 'Pictures' through would create an album
+      // literally called "Pictures" in the Photos app. Left out, it defaults
+      // to Pictures for an image on Android, which is what this asked for, and
+      // to the camera roll on iOS, which is what it did before.
       await SaverGallery.saveImage(
         bytes,
         quality: 100,
         fileName: 'jperg_${DateTime.now().millisecondsSinceEpoch}',
-        androidRelativePath: 'Pictures',
         skipIfExists: false,
       );
     } on dio.DioException catch (err) {

@@ -135,10 +135,10 @@ class AlbumDownloader {
         final temp = File('${dir.path}/$name');
         await temp.writeAsBytes(bytes, flush: true);
         try {
+          // No album path — see the note on the image call below.
           await SaverGallery.saveFile(
             filePath: temp.path,
             fileName: name,
-            androidRelativePath: 'Movies',
             skipIfExists: false,
           );
         } finally {
@@ -151,11 +151,17 @@ class AlbumDownloader {
         return true;
       }
 
+      // No album path on purpose. saver_gallery 5.x replaced the Android-only
+      // `androidRelativePath` with `albumPath`, which is *also* used on iOS as
+      // an album name — passing 'Pictures' or 'Movies' through would create
+      // albums by those names in the Photos app. Left out, each call defaults
+      // to the right public directory for its own MIME type on Android
+      // (Pictures for an image, Movies for a video) and to the camera roll on
+      // iOS, which together are exactly what the old arguments asked for.
       await SaverGallery.saveImage(
         Uint8List.fromList(bytes),
         quality: 100,
         fileName: name,
-        androidRelativePath: 'Pictures',
         skipIfExists: false,
       );
       return true;
