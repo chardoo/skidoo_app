@@ -91,12 +91,19 @@ class PhotoPaymentRail {
     if (!usesAppStore || pictureIds.isEmpty) return null;
     try {
       final data = _payload(await _repository.iosQuote(pictureIds: pictureIds));
-      return PhotoQuote(
-        charged: (data['charged'] as num?)?.toDouble() ?? 0,
-        subtotal: (data['subtotal'] as num?)?.toDouble() ?? 0,
-        currency: data['currency'] as String? ?? 'USD',
-        productId: data['productId'] as String? ?? '',
-      );
+      final productId = data['productId'] as String? ?? '';
+
+      // And what Apple itself calls that price, if StoreKit will say. This is
+      // the string on the payment sheet the buyer is about to see, so a button
+      // carrying it cannot disagree with the sheet by a rounding error or a
+      // symbol. Best-effort: [PhotoQuote.label] formats the server's figure
+      // when it is missing.
+      String? applePrice;
+      if (productId.isNotEmpty) {
+        applePrice = (await IosStore.instance.pricesFor({productId}))[productId];
+      }
+
+      return PhotoQuote.fromJson(data, applePrice: applePrice);
     } catch (e) {
       // A price preview that cannot be fetched must not stop somebody buying.
       // The caller falls back to showing the sum of the prices, and Apple's
@@ -318,30 +325,108 @@ class PhotoPaymentRail {
 }
 
 /// What the App Store will charge for a basket, and what it is made of.
+/// What the App Store will charge for a basket, in both currencies at once.
+///
+/// There are genuinely two, and a screen that shows only one of them misleads:
+/// the photographs are priced in cedis, and Apple bills a dollar price point
+/// that covers those prices plus its own commission. "GHS 35.00" on a button
+/// above a sheet reading "$3.49" is two unrelated numbers as far as the person
+/// paying is concerned.
+///
+/// So: [subtotal] is what the creators asked, [charged] is what Apple takes,
+/// and [chargedLocal] is that same charge in the creators' currency so the two
+/// can be read against each other. See [label], which is what a button uses.
 class PhotoQuote {
   const PhotoQuote({
     required this.charged,
+    required this.chargedLocal,
     required this.subtotal,
+    required this.added,
     required this.currency,
+    required this.priceCurrency,
     required this.productId,
+    this.storeKitPrice,
   });
 
-  /// What Apple takes, in [currency]. Always at least [subtotal].
+  /// What Apple takes, in [currency]. Exact, and always at least the
+  /// [subtotal] converted.
   final double charged;
 
-  /// The sum of the creators' prices, converted into [currency].
+  /// The same charge in [priceCurrency] — **approximate**. It unwinds the
+  /// platform's own administered exchange rate, not Apple's, so it is for
+  /// orientation and is labelled with a `≈`. [charged] is the real figure.
+  final double chargedLocal;
+
+  /// The sum of the creators' prices, in [priceCurrency]. What the
+  /// photographers are owed, and what the photos' own badges show.
   final double subtotal;
+
+  /// Everything above the creators' prices — Apple's commission and the
+  /// rounding up to a sellable price point — in [currency].
+  ///
+  /// From the server, never computed here: [charged] and [subtotal] are in
+  /// different currencies and subtracting one from the other is a number with
+  /// no meaning.
+  final double added;
 
   /// Apple's ladder currency — US dollars. Not the currency the photos are
   /// priced in, and not necessarily the one the buyer's card is billed in:
   /// Apple equalises the price point into every storefront it operates.
   final String currency;
 
+  /// What the photographs are priced in — cedis, for everything sold here so
+  /// far. One basket is always one currency; the server refuses a mixed one.
+  final String priceCurrency;
+
   final String productId;
 
-  /// Everything above the creators' prices — Apple's commission and the
-  /// rounding up to a sellable price point.
-  double get added => charged - subtotal;
+  /// Apple's own localised price string for [productId] — "GH₵ 55.00",
+  /// "₦ 4,500", "$3.49" — read from StoreKit at display time.
+  ///
+  /// Null when StoreKit could not be reached or the product is not on sale
+  /// there. Preferred over formatting [charged] when it is present, because it
+  /// is *literally the string on the payment sheet*: the right symbol, the
+  /// right grouping, and the buyer's own storefront rather than ours.
+  final String? storeKitPrice;
+
+  /// What a Buy button should say after the photo count.
+  ///
+  /// `≈GHS 53.69 ($3.49)` — the local figure first because it is the one the
+  /// reader can compare against the prices on the photos, and the exact charge
+  /// beside it because that is what Apple will take. Both, because either
+  /// alone is a number somebody has to reconcile in their head at the moment
+  /// they are deciding whether to pay.
+  ///
+  /// Falls back to the local figure alone when the two would read the same
+  /// thing twice — a dollar-priced basket on a dollar storefront.
+  String get label {
+    final apple = storeKitPrice ?? _money(charged, currency);
+    if (priceCurrency == currency) return apple;
+    return '≈${_money(chargedLocal, priceCurrency)} ($apple)';
+  }
+
+  static String _money(double amount, String code) =>
+      '$code ${amount.toStringAsFixed(2)}';
+
+  factory PhotoQuote.fromJson(Map<String, dynamic> data, {String? applePrice}) {
+    double number(String key) => (data[key] as num?)?.toDouble() ?? 0;
+    return PhotoQuote(
+      charged: number('charged'),
+      // Absent from a server too old to send it. Falling back to the exact
+      // dollar figure keeps the button honest about what is charged rather
+      // than inventing a cedi amount from a rate the app does not have.
+      chargedLocal: (data['chargedLocal'] as num?)?.toDouble() ??
+          number('charged'),
+      subtotal: number('subtotal'),
+      added: number('addedForPlatform'),
+      currency: data['currency'] as String? ?? 'USD',
+      priceCurrency: data['priceCurrency'] as String? ??
+          data['currency'] as String? ??
+          'USD',
+      productId: data['productId'] as String? ?? '',
+      storeKitPrice: applePrice,
+    );
+  }
 }
 
 /// What a caller has to do after [PhotoPaymentRail.start].

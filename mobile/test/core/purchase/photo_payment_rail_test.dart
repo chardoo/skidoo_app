@@ -144,10 +144,15 @@ void main() {
     );
   });
 
+  group('the Buy button label', _labelTests);
+
   test('the ladder prefix is the one the server names', () {
-    // `main/app/services/ios_iap.py` builds product ids as `photos_00309`, and
-    // startup routes a replayed receipt by this prefix. A drift here sends
-    // photo receipts to the boost settler.
+    // `main/app/services/ios_iap.py` builds product ids as `photos_v2_00309`,
+    // and startup routes a replayed receipt by this prefix. It is the shorter
+    // `photos_` on purpose — the ladder moved to a `_v2_` name when the first
+    // attempt stranded the unprefixed ids, and matching the family rather than
+    // the generation means the next such move needs nothing here. A drift
+    // sends photo receipts to the boost settler.
     expect(PhotoPaymentRail.productPrefix, 'photos_');
   });
 }
@@ -181,4 +186,64 @@ class _EmptyRepo with _Unused implements CartRepository {
     String? platform,
   }) async =>
       {'amount': 40};
+}
+
+/// What the Buy button says when Apple is taking the money.
+///
+/// The bug this closes: a button reading "Get 7 photos – GHS 35.00" above a
+/// payment sheet reading "$3.49". Both numbers are right and nothing on screen
+/// says they are the same purchase, so the charge looks like a surprise at the
+/// moment somebody is deciding whether to trust it.
+void _labelTests() {
+  PhotoQuote quoteOf(Map<String, dynamic> json, {String? applePrice}) =>
+      PhotoQuote.fromJson(json, applePrice: applePrice);
+
+  // 7 photos at GHS 5, grossed up 30% and rounded to the $3.49 rung.
+  final basket = <String, dynamic>{
+    'productId': 'photos_v2_00349',
+    'subtotal': 35.0,
+    'charged': 3.49,
+    'chargedLocal': 53.69,
+    'addedForPlatform': 1.21,
+    'currency': 'USD',
+    'priceCurrency': 'GHS',
+  };
+
+  test('the label carries the local figure and the exact charge', () {
+    expect(quoteOf(basket).label, '≈GHS 53.69 (USD 3.49)');
+  });
+
+  test("Apple's own price string wins when StoreKit gives one", () {
+    // It is literally the string on the sheet — right symbol, right grouping,
+    // the buyer's storefront rather than ours. A button carrying it cannot
+    // disagree with the sheet.
+    expect(quoteOf(basket, applePrice: '\$3.49').label, '≈GHS 53.69 (\$3.49)');
+  });
+
+  test('the local figure is above the creators\' prices, never below', () {
+    final quote = quoteOf(basket);
+    expect(quote.chargedLocal, greaterThan(quote.subtotal),
+        reason: 'the whole point is that the charge is more than the badges');
+  });
+
+  test('a dollar-priced basket is not shown the same number twice', () {
+    expect(
+      quoteOf({...basket, 'priceCurrency': 'USD', 'chargedLocal': 3.49}).label,
+      'USD 3.49',
+    );
+  });
+
+  test('what is added comes from the server, not from subtracting currencies',
+      () {
+    // `charged` is dollars and `subtotal` is cedis; 3.49 - 35.00 is not a
+    // number about anything.
+    expect(quoteOf(basket).added, 1.21);
+  });
+
+  test('a server too old to send chargedLocal still labels honestly', () {
+    // No invented cedi figure from a rate the app does not have — it falls
+    // back to stating the charge, which is the part that must be true.
+    final old = Map<String, dynamic>.from(basket)..remove('chargedLocal');
+    expect(quoteOf(old).chargedLocal, 3.49);
+  });
 }
