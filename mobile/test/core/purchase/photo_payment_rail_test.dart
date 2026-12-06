@@ -191,33 +191,35 @@ class _EmptyRepo with _Unused implements CartRepository {
 /// What the Buy button says when Apple is taking the money.
 ///
 /// The bug this closes: a button reading "Get 7 photos – GHS 35.00" above a
-/// payment sheet reading "$3.49". Both numbers are right and nothing on screen
+/// payment sheet reading "$3.29". Both numbers are right and nothing on screen
 /// says they are the same purchase, so the charge looks like a surprise at the
 /// moment somebody is deciding whether to trust it.
 void _labelTests() {
   PhotoQuote quoteOf(Map<String, dynamic> json, {String? applePrice}) =>
       PhotoQuote.fromJson(json, applePrice: applePrice);
 
-  // 7 photos at GHS 5, grossed up 30% and rounded to the $3.49 rung.
+  // 7 photos at GHS 5: $2.275, grossed up 30% to $3.25, and the ladder is
+  // dense enough that the rung above is four cents away. The same basket cost
+  // $3.49 before the rungs were brought closer together.
   final basket = <String, dynamic>{
-    'productId': 'photos_v2_00349',
+    'productId': 'photos_v2_00329',
     'subtotal': 35.0,
-    'charged': 3.49,
-    'chargedLocal': 53.69,
-    'addedForPlatform': 1.21,
+    'charged': 3.29,
+    'chargedLocal': 50.62,
+    'addedForPlatform': 1.02,
     'currency': 'USD',
     'priceCurrency': 'GHS',
   };
 
   test('the label carries the local figure and the exact charge', () {
-    expect(quoteOf(basket).label, '≈GHS 53.69 (USD 3.49)');
+    expect(quoteOf(basket).label, '≈GHS 50.62 (USD 3.29)');
   });
 
   test("Apple's own price string wins when StoreKit gives one", () {
     // It is literally the string on the sheet — right symbol, right grouping,
     // the buyer's storefront rather than ours. A button carrying it cannot
     // disagree with the sheet.
-    expect(quoteOf(basket, applePrice: '\$3.49').label, '≈GHS 53.69 (\$3.49)');
+    expect(quoteOf(basket, applePrice: '\$3.29').label, '≈GHS 50.62 (\$3.29)');
   });
 
   test('the local figure is above the creators\' prices, never below', () {
@@ -228,22 +230,22 @@ void _labelTests() {
 
   test('a dollar-priced basket is not shown the same number twice', () {
     expect(
-      quoteOf({...basket, 'priceCurrency': 'USD', 'chargedLocal': 3.49}).label,
-      'USD 3.49',
+      quoteOf({...basket, 'priceCurrency': 'USD', 'chargedLocal': 3.29}).label,
+      'USD 3.29',
     );
   });
 
   test('what is added comes from the server, not from subtracting currencies',
       () {
-    // `charged` is dollars and `subtotal` is cedis; 3.49 - 35.00 is not a
+    // `charged` is dollars and `subtotal` is cedis; 3.29 - 35.00 is not a
     // number about anything.
-    expect(quoteOf(basket).added, 1.21);
+    expect(quoteOf(basket).added, 1.02);
   });
 
   test('a server too old to send chargedLocal still labels honestly', () {
     // No invented cedi figure from a rate the app does not have — it falls
     // back to stating the charge, which is the part that must be true.
     final old = Map<String, dynamic>.from(basket)..remove('chargedLocal');
-    expect(quoteOf(old).chargedLocal, 3.49);
+    expect(quoteOf(old).chargedLocal, 3.29);
   });
 }
