@@ -39,6 +39,8 @@ class AppConfig {
     this.iosPhotoIapEnabled = true,
     this.iosPriceMarkupPercent = 0,
     this.iosCommissionBuyerSharePercent = 100,
+    this.iosPriceRungs = const [],
+    this.iosFxRates = const {},
   });
 
   /// Whether ad slots appear in the home feed.
@@ -150,6 +152,29 @@ class AppConfig {
   /// behaves as this platform did before the split existed.
   final int iosCommissionBuyerSharePercent;
 
+  /// Apple's price points, in US cents, ascending — `ios_iap.RUNGS`.
+  ///
+  /// **The percentages alone cannot say what Apple will charge.** A basket is
+  /// charged the rung *above* its grossed-up total, because Apple sells price
+  /// points rather than amounts, so a price drawn from the commission alone
+  /// lands about a cedi under the real one: GHS 50 reads as GHS 58.82 and
+  /// rings up at GHS 59.85. Both numbers are defensible, they disagree, and
+  /// the person holding the phone has no way to reconcile them.
+  ///
+  /// Generated from Apple's live catalogue on the server, not from arithmetic,
+  /// so there is no rule to apply instead of the list. Empty from a server too
+  /// old to send it, and [IosDisplayPrice] then shows the grossed-up figure as
+  /// it did before — under the charge, but never over it.
+  final List<int> iosPriceRungs;
+
+  /// What one unit of a pricing currency is worth in US dollars — the rate
+  /// that reaches the ladder above. `{'GHS': 0.065}` is 6.5 US cents a cedi.
+  ///
+  /// Administered on the server, never fetched live, so a price quoted here
+  /// is one somebody can reproduce. Empty means no currency can be converted
+  /// and prices are left as the creator set them.
+  final Map<String, double> iosFxRates;
+
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final data = json['data'] is Map<String, dynamic>
         ? json['data'] as Map<String, dynamic>
@@ -204,6 +229,18 @@ class AppConfig {
           (data['ios_price_markup_percent'] as num?)?.toInt() ?? 0,
       iosCommissionBuyerSharePercent:
           (data['ios_commission_buyer_share_percent'] as num?)?.toInt() ?? 100,
+      // Sorted on arrival rather than trusted: the snap walks the list and
+      // takes the first rung at or above the target, which silently returns
+      // the wrong one if the server ever sends them out of order.
+      iosPriceRungs: ((data['ios_price_rungs'] as List?) ?? const [])
+          .map((v) => (v as num).toInt())
+          .where((v) => v > 0)
+          .toList()
+        ..sort(),
+      iosFxRates: ((data['ios_fx_rates'] as Map?) ?? const {}).map(
+        (k, v) => MapEntry(k.toString().toUpperCase(),
+            (v as num).toDouble()),
+      ),
     );
   }
 
@@ -223,6 +260,8 @@ class AppConfig {
         'ios_photo_iap_enabled': iosPhotoIapEnabled,
         'ios_price_markup_percent': iosPriceMarkupPercent,
         'ios_commission_buyer_share_percent': iosCommissionBuyerSharePercent,
+        'ios_price_rungs': iosPriceRungs,
+        'ios_fx_rates': iosFxRates,
       };
 
   AppConfig copyWith({
@@ -237,6 +276,8 @@ class AppConfig {
     bool? iosPhotoIapEnabled,
     int? iosPriceMarkupPercent,
     int? iosCommissionBuyerSharePercent,
+    List<int>? iosPriceRungs,
+    Map<String, double>? iosFxRates,
   }) {
     return AppConfig(
       adsEnabled: adsEnabled ?? this.adsEnabled,
@@ -253,6 +294,8 @@ class AppConfig {
           iosPriceMarkupPercent ?? this.iosPriceMarkupPercent,
       iosCommissionBuyerSharePercent: iosCommissionBuyerSharePercent ??
           this.iosCommissionBuyerSharePercent,
+      iosPriceRungs: iosPriceRungs ?? this.iosPriceRungs,
+      iosFxRates: iosFxRates ?? this.iosFxRates,
     );
   }
 }

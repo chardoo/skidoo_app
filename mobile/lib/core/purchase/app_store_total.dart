@@ -2,10 +2,41 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
+import 'package:jperg_app/core/purchase/ios_display_price.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/core/purchase/photo_price_badge.dart';
 import 'package:jperg_app/core/purchase/photo_selection.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
+
+/// Divide `total` pesewas across `weights`, exactly.
+///
+/// Largest remainder: floor every share, then give the leftover pesewas to
+/// whoever was rounded down hardest. The parts sum to `total` — not to within
+/// a pesewa of it — which is the whole reason this is not a loop of
+/// `(total * w / sum).round()`.
+///
+/// Null when there is nothing to divide or nothing to divide it among, which
+/// the caller reads as "no basket split".
+List<int>? splitCharge(int total, List<int> weights) {
+  final sum = weights.fold<int>(0, (a, b) => a + b);
+  if (total <= 0 || sum <= 0 || weights.isEmpty) return null;
+
+  final shares = <int>[];
+  final remainders = <MapEntry<int, int>>[];
+  var given = 0;
+  for (var i = 0; i < weights.length; i++) {
+    final exact = total * weights[i];
+    final share = exact ~/ sum;
+    shares.add(share);
+    given += share;
+    remainders.add(MapEntry(i, exact % sum));
+  }
+  remainders.sort((a, b) => b.value.compareTo(a.value));
+  for (var i = 0; given < total; i++, given++) {
+    shares[remainders[i % remainders.length].key] += 1;
+  }
+  return shares;
+}
 
 /// What a Buy button should say a basket costs.
 ///
@@ -88,6 +119,42 @@ class AppStoreTotal extends ChangeNotifier {
   // basis: a buyer reads one number on the photograph and a matching one on
   // the button.
 
+  /// Split the charge across the basket, so the badges add up to the button.
+  ///
+  /// **Apple sells the basket at one price point.** That amount is not the
+  /// sum of the photos' prices and never will be — it is the rung above the
+  /// grossed-up total — so a screen that shows a price per photo and a total
+  /// underneath is showing two things that do not reconcile unless the total
+  /// is divided back out.
+  ///
+  /// Divided **in proportion to what each creator asked**, which is the only
+  /// split that keeps a dearer photo dearer, and by **largest remainder**, so
+  /// the parts sum to the whole exactly rather than to within a pesewa of it.
+  /// Rounding each share on its own and hoping is what leaves seven badges
+  /// adding up to a pesewa more than the amount being charged — and somebody
+  /// checking the arithmetic is precisely who this is for.
+  void _redistribute() {
+    final quote = _quote;
+    final photos = _selection.paid;
+    if (quote == null || photos.isEmpty) {
+      IosDisplayPrice.shareBasket(null);
+      return;
+    }
+
+    final shares = splitCharge(
+      (quote.chargedLocal * 100).round(),
+      [for (final p in photos) (p.price * 100).round()],
+    );
+    if (shares == null) {
+      IosDisplayPrice.shareBasket(null);
+      return;
+    }
+
+    IosDisplayPrice.shareBasket({
+      for (var i = 0; i < photos.length; i++) photos[i].id: shares[i] / 100,
+    });
+  }
+
   void _onChanged() {
     final rail = _rail;
     if (rail == null) return;
@@ -103,6 +170,7 @@ class AppStoreTotal extends ChangeNotifier {
       _quotedFor = '';
       if (_quote != null) {
         _quote = null;
+        _redistribute();
         notifyListeners();
       }
       return;
@@ -125,6 +193,7 @@ class AppStoreTotal extends ChangeNotifier {
     // request leaves the button quoting the raw sum for the rest of the
     // session.
     if (quote != null) _quotedFor = key;
+    _redistribute();
     notifyListeners();
   }
 
@@ -133,6 +202,9 @@ class AppStoreTotal extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // The shares belong to the basket on screen; leaving them behind would
+    // price photos in the next screen against a basket nobody is holding.
+    IosDisplayPrice.shareBasket(null);
     _debounce?.cancel();
     _selection.removeListener(_onChanged);
     AppConfigRepository.notifier.removeListener(_onChanged);

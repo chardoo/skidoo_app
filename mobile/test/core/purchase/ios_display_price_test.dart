@@ -56,4 +56,84 @@ void main() {
           closeTo(50 / divisor, 0.0001));
     }
   });
+
+  // ── Snapping to Apple's ladder ────────────────────────────────────────────
+  //
+  // Grossing up is only two thirds of what the server does. Apple sells price
+  // points, so a basket is charged the rung *above* its grossed-up total, and
+  // a badge that stopped at the gross-up sat about a cedi under the figure in
+  // Apple's own sheet — two numbers on one purchase with nothing to reconcile
+  // them. This is the missing third.
+
+  /// Enough of the real ladder to land on, ten cents apart.
+  const rungs = [29, 99, 149, 159, 379, 389, 399, 1149, 1199];
+  const fx = {'GHS': 0.065};
+
+  test('a price is raised to the rung Apple will actually charge', () {
+    // The bug, as a number. GHS 50 at 30% split evenly grosses to GHS 58.82,
+    // which is $3.82 — and $3.82 is not a product. $3.89 is.
+    final grossed = IosDisplayPrice.grossUp(50, 30, 50);
+    expect(grossed, closeTo(58.8235, 0.0001));
+
+    final shown = IosDisplayPrice.snapToLadder(grossed, rungs, fx);
+    expect(shown, closeTo(59.846, 0.001),
+        reason: '389 cents back out at 0.065 a cedi');
+  });
+
+  test('it matches what the server would quote for the same basket', () {
+    // The property that matters: `ios_iap.quote` converts, grosses up, ceils
+    // into the ladder and converts back. Any step done differently here is a
+    // badge that disagrees with the charge again.
+    for (final price in [7.0, 20.0, 50.0]) {
+      final shown = IosDisplayPrice.snapToLadder(
+          IosDisplayPrice.grossUp(price, 30, 50), rungs, fx);
+      // Re-derived the long way round, as the server does it.
+      final wantedCents = (price * 0.065 / 0.85 * 100).ceil();
+      final rung = rungs.firstWhere((r) => r >= wantedCents);
+      expect(shown, closeTo((rung / 100) / 0.065, 0.0001), reason: '$price');
+    }
+  });
+
+  test('it only ever rounds up', () {
+    // Down would draw a price below the charge, which is the direction that
+    // surprises somebody at the sheet. Exactly on a rung stays put.
+    final onRung = (389 / 100) / 0.065;
+    expect(IosDisplayPrice.snapToLadder(onRung, rungs, fx),
+        closeTo(onRung, 0.0001));
+    expect(IosDisplayPrice.snapToLadder(onRung - 0.5, rungs, fx),
+        closeTo(onRung, 0.0001));
+  });
+
+  test('a dollar price needs no rate and never looks one up', () {
+    // The ladder is dollars, so its own currency is exempt — the same
+    // exemption `to_ladder_currency` makes. This must work with no rates set.
+    expect(IosDisplayPrice.snapToLadder(3.82, rungs, const {}, 'USD'),
+        closeTo(3.89, 0.0001));
+  });
+
+  test('nothing is invented when the answer would be a guess', () {
+    // Each of these leaves the grossed-up figure alone: under the charge,
+    // which is where it was before, and never over it.
+    expect(IosDisplayPrice.snapToLadder(58.82, const [], fx), 58.82,
+        reason: 'a server too old to publish the ladder');
+    expect(IosDisplayPrice.snapToLadder(58.82, rungs, const {}), 58.82,
+        reason: 'no rate for this currency — the state a fresh deploy is in');
+    expect(IosDisplayPrice.snapToLadder(58.82, rungs, const {'GHS': 0}), 58.82,
+        reason: 'a zero rate would price everything at the cheapest rung');
+    expect(IosDisplayPrice.snapToLadder(999999, rungs, fx), 999999,
+        reason: 'off the top of the ladder — the server refuses this basket');
+    expect(IosDisplayPrice.snapToLadder(0, rungs, fx), 0);
+  });
+
+  test('a basket errs above its badges rather than below', () {
+    // Snapping per badge rounds up several times where the basket rounds once,
+    // so three badges now sum to a little *more* than the charge. That is the
+    // safe direction and it is still an approximation — the Buy button takes
+    // its figure from the server's quote, which is the only exact one.
+    final badge = IosDisplayPrice.snapToLadder(
+        IosDisplayPrice.grossUp(50, 30, 50), rungs, fx);
+    final basket = IosDisplayPrice.snapToLadder(
+        IosDisplayPrice.grossUp(150, 30, 50), rungs, fx);
+    expect(badge * 3, greaterThan(basket));
+  });
 }

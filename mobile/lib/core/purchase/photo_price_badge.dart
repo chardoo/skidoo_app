@@ -20,11 +20,16 @@ class PhotoPriceBadge extends StatelessWidget {
   const PhotoPriceBadge({
     super.key,
     required this.price,
+    this.photoId,
     this.muted = false,
     this.compact = false,
   });
 
   final double price;
+
+  /// Which photo this is, so the badge can show its share of a basket being
+  /// checked out. Optional: a grid with no basket behind it has none.
+  final String? photoId;
 
   final bool muted;
 
@@ -40,8 +45,12 @@ class PhotoPriceBadge extends StatelessWidget {
   /// This is the chokepoint for that, and the reason it lives in the formatter
   /// rather than at the eight widgets that draw a price: a badge that showed
   /// the bare price would sit next to a Buy button quoting a larger one.
-  static String format(double price) {
-    final shown = IosDisplayPrice.of(price);
+  /// [photoId] lets a badge show this photo's share of a quoted basket
+  /// rather than its own grossed-up price — see [IosDisplayPrice.shareOf].
+  /// Without it the badges on a checkout screen do not add up to the button
+  /// above them, which is the thing everybody tries to do first.
+  static String format(double price, {String? photoId}) {
+    final shown = IosDisplayPrice.shareOf(photoId) ?? IosDisplayPrice.of(price);
     final whole = shown.truncateToDouble() == shown;
     return 'GHS ${whole ? shown.toStringAsFixed(0) : shown.toStringAsFixed(2)}';
   }
@@ -64,7 +73,7 @@ class PhotoPriceBadge extends StatelessWidget {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
 
     return Semantics(
-      label: 'Costs ${format(price)}',
+      label: 'Costs ${format(price, photoId: photoId)}',
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: (compact ? AppSpacing.xs : AppSpacing.sm).w,
@@ -76,7 +85,7 @@ class PhotoPriceBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill.r),
         ),
         child: Text(
-          format(price),
+          format(price, photoId: photoId),
           style: TextStyle(
             // Dark text on amber. The pill is light enough that white would
             // fail contrast at this size.

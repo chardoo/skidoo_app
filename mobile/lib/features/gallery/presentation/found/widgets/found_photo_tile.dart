@@ -184,6 +184,7 @@ class FoundPhotoTile extends StatelessWidget {
                     bottom: selectable ? 6.h : null,
                     child: PhotoPriceBadge(
                       price: photo.price,
+                      photoId: photo.id,
                       muted: _isDiscarded,
                       // A label on a photo, not a banner across it: at the
                       // full size "GHS 20" covered 70% of a three-across tile

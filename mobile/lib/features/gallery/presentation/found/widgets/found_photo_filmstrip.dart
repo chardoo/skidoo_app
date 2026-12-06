@@ -248,7 +248,10 @@ class _FoundPhotoFilmstripState extends State<FoundPhotoFilmstrip> {
                 Positioned(
                   left: 3.w,
                   bottom: 3.h,
-                  child: PhotoPriceBadge(price: photo.price, compact: true),
+                  child: PhotoPriceBadge(
+                      price: photo.price,
+                      photoId: photo.id,
+                      compact: true),
                 ),
             ],
           ),

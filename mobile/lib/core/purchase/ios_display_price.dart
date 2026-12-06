@@ -34,6 +34,33 @@ class IosDisplayPrice {
       // buyer is charged the asked price, so the badge is already the truth.
       AppConfigRepository.current.iosCommissionBuyerSharePercent > 0;
 
+  /// What each photo in the basket being checked out costs, by photo id.
+  ///
+  /// **The charge is a basket figure, and a badge is a photo figure.** Apple
+  /// sells the whole basket at one price point, so the amount charged is not
+  /// the sum of anything until it is split back out — and a screen showing
+  /// seven badges above a total that is not their sum is the confusion this
+  /// whole flow keeps producing.
+  ///
+  /// So when a basket is quoted, [AppStoreTotal] splits the charge across its
+  /// photos and leaves the shares here. They **sum exactly** to the total on
+  /// the button: the split is by largest remainder, not by rounding each one
+  /// and hoping.
+  ///
+  /// Null outside a checkout, and for any photo not in the basket — browsing
+  /// a grid there is no basket to divide, so [of] falls back to grossing the
+  /// creator's price up.
+  static Map<String, double>? _shares;
+
+  /// Publish the split for the basket on screen. Null clears it.
+  static void shareBasket(Map<String, double>? shares) {
+    _shares = (shares == null || shares.isEmpty) ? null : shares;
+  }
+
+  /// This photo's share of the basket charge, if it is in the basket.
+  static double? shareOf(String? photoId) =>
+      photoId == null ? null : _shares?[photoId];
+
   /// `price` as it should be shown, in the creator's own currency.
   ///
   /// **Division, not multiplication, and the difference is somebody's money.**
@@ -45,19 +72,81 @@ class IosDisplayPrice {
   /// whole. This mirrors `ios_markup` in `main/app/services/ios_iap.py`, which
   /// is what the server will actually charge; the two must not drift.
   ///
-  /// **Not rounded.** It used to round to the nearest whole unit on the
-  /// grounds that `GHS 7.14` on a thumbnail is noise, which cost 14 pesewas of
-  /// honesty and, worse, meant the badges no longer summed to the total: seven
-  /// photos reading `GHS 7` sat under a button reading `GHS 50`, and the only
-  /// way to reconcile them was to know about a rounding nobody had mentioned.
+  /// **Not rounded to anything pretty.** It used to round to the nearest whole
+  /// unit on the grounds that `GHS 7.14` on a thumbnail is noise, which cost 14
+  /// pesewas of honesty and, worse, meant the badges no longer summed to the
+  /// total: seven photos reading `GHS 7` sat under a button reading `GHS 50`,
+  /// and the only way to reconcile them was to know about a rounding nobody
+  /// had mentioned.
+  ///
+  /// **But it is snapped to Apple's ladder**, which is a different thing and
+  /// the whole point. Apple sells price points, not amounts, so a basket is
+  /// charged the rung *above* its grossed-up total. Grossing up and stopping
+  /// drew a figure about a cedi under what the sheet would say — GHS 50 as
+  /// GHS 58.82 against a charge of GHS 59.85 — and a buyer comparing the two
+  /// has no way to tell which is wrong. See [snapToLadder].
   static double of(double price) {
     if (!applies) return price;
     final config = AppConfigRepository.current;
-    return grossUp(
+    final grossed = grossUp(
       price,
       config.iosPriceMarkupPercent,
       config.iosCommissionBuyerSharePercent,
     );
+    return snapToLadder(grossed, config.iosPriceRungs, config.iosFxRates);
+  }
+
+  /// `amount`, in the creator's currency, raised to the rung Apple will charge.
+  ///
+  /// The last step of the server's `ios_iap.quote`, done here so a price can be
+  /// drawn without asking the server about it — a feed draws dozens, and a
+  /// round trip per badge is not a thing that can exist.
+  ///
+  /// Three conversions, in the order the server does them: into the ladder's
+  /// currency at the administered rate, up to the first rung at or above that,
+  /// and back out again. Rounding is always **up**, never to nearest, because
+  /// that is what the server does and a figure under the charge is the bug
+  /// being fixed.
+  ///
+  /// **Returns `amount` untouched whenever the answer would be a guess** — no
+  /// ladder (a server too old to publish one), no rate for this currency, or a
+  /// basket off the top of the ladder. That leaves the old behaviour: a price
+  /// slightly under the charge, which is wrong but was wrong before and is
+  /// never wrong in the direction of over-charging somebody on screen.
+  ///
+  /// ## One photo is exact; a basket is not, and cannot be
+  ///
+  /// The rung applies to the **basket total**, and snapping each badge
+  /// separately rounds up several times instead of once — three GHS 50 photos
+  /// read GHS 59.85 each but are charged one rung on GHS 150, which lands
+  /// under their sum. So badges now err slightly *above* the total rather than
+  /// below it. That is the right direction and it is still only an
+  /// approximation: the Buy button takes its figure from the server's own
+  /// quote and is the only number that is ever exact for a basket.
+  static double snapToLadder(
+    double amount,
+    List<int> rungsInCents,
+    Map<String, double> fxRates, [
+    String currency = 'GHS',
+  ]) {
+    if (amount <= 0 || rungsInCents.isEmpty) return amount;
+
+    // One unit of this currency in dollars. The ladder is itself dollars, so
+    // its own currency needs no rate and is never looked up — the same
+    // exemption `to_ladder_currency` makes.
+    final code = currency.trim().toUpperCase();
+    final rate = code == 'USD' ? 1.0 : fxRates[code];
+    if (rate == null || rate <= 0) return amount;
+
+    // Cents, which is what the rungs are, and ceiled: a basket worth
+    // 388.0001c must not be sold as the 388c product.
+    final wanted = (amount * rate * 100).ceil();
+    for (final rung in rungsInCents) {
+      if (rung >= wanted) return (rung / 100) / rate;
+    }
+    // Off the top of the ladder. The server will refuse this basket outright,
+    // and a price invented here would not make it buyable.
+    return amount;
   }
 
   /// The arithmetic on its own, with no opinion about the device.
