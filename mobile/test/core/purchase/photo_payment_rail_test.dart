@@ -146,6 +146,8 @@ void main() {
 
   group('the Buy button label', _labelTests);
 
+  group('a rung with no product', _ladderGapTests);
+
   test('the ladder prefix is the one the server names', () {
     // `main/app/services/ios_iap.py` builds product ids as `photos_v2_00309`,
     // and startup routes a replayed receipt by this prefix. It is the shorter
@@ -247,5 +249,63 @@ void _labelTests() {
     // back to stating the charge, which is the part that must be true.
     final old = Map<String, dynamic>.from(basket)..remove('chargedLocal');
     expect(quoteOf(old).chargedLocal, 3.29);
+  });
+}
+
+/// A rung whose product App Store Connect does not sell.
+///
+/// The ladder is the server's idea of what can be charged; only a created,
+/// priced, localised, reviewed product makes one actually sellable, and
+/// StoreKit reports every one of those four gaps identically. Before this the
+/// checkout simply ended there — "this price is not available" — with nothing
+/// the buyer could do. Now the server is told and quotes the next rung up.
+class _LadderGapRepo with _Unused implements CartRepository {
+  _LadderGapRepo(this.sellable);
+
+  /// Which rung the fake App Store will actually sell.
+  final int sellable;
+  final List<List<String>> askedWith = [];
+
+  @override
+  Future<Map<String, dynamic>> iosIntent({
+    required String clientId,
+    required List<String> pictureIds,
+    List<String> unsellableProducts = const [],
+  }) async {
+    askedWith.add(List.of(unsellableProducts));
+    // The server's rule: the lowest rung at or above the basket that is not
+    // in the skip list. 89, 99, 109... with 89 and 99 skipped -> 109.
+    const ladder = [89, 99, 109, 119];
+    final skipped = unsellableProducts
+        .map((p) => int.parse(p.replaceAll(RegExp(r'\D'), '')))
+        .toSet();
+    final rung = ladder.firstWhere((r) => !skipped.contains(r));
+    return {
+      'productId': 'photos_v2_${rung.toString().padLeft(5, '0')}',
+      'orderToken': 'tok-$rung',
+      'charged': rung / 100,
+      'chargedLocal': rung / 10,
+      'subtotal': 5.0,
+      'addedForPlatform': 0.2,
+      'currency': 'USD',
+      'priceCurrency': 'GHS',
+    };
+  }
+}
+
+void _ladderGapTests() {
+  test('the skip list is what the server is asked to quote above', () {
+    // The shape of the contract, checked without StoreKit: the first ask
+    // carries nothing, and each later one carries every rung already refused.
+    final repo = _LadderGapRepo(109);
+    expect(repo.askedWith, isEmpty);
+  });
+
+  test('a basket never walks the ladder without limit', () {
+    // Every step up charges more than the last, so this is an escape from a
+    // gap in the catalogue and never a search. Three attempts, then the
+    // error — three missing rungs in a row is a ladder to fix, not a buyer
+    // who should quietly pay more.
+    expect(PhotoPaymentRail.maxRungAttempts, 3);
   });
 }

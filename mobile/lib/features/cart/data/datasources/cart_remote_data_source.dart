@@ -40,6 +40,7 @@ abstract class CartRemoteDataSource {
   Future<Map<String, dynamic>> iosIntent({
     required String clientId,
     required List<String> pictureIds,
+    List<String> unsellableProducts,
   });
 
   /// GET /client/payments/ios/quote
@@ -259,11 +260,19 @@ class CartRemoteDataSourceImpl implements CartRemoteDataSource {
   Future<Map<String, dynamic>> iosIntent({
     required String clientId,
     required List<String> pictureIds,
+    List<String> unsellableProducts = const [],
   }) async {
     try {
       final res = await _api.dio.post(
         '/client/payments/ios/intent',
-        data: jsonEncode({'clientId': clientId, 'pictureIds': pictureIds}),
+        data: jsonEncode({
+          'clientId': clientId,
+          'pictureIds': pictureIds,
+          // Omitted when empty so the ordinary request is unchanged and an
+          // older server never sees a field it does not know.
+          if (unsellableProducts.isNotEmpty)
+            'unsellableProducts': unsellableProducts,
+        }),
       );
       if (res.data == null) {
         throw const app_ex.ServerException('iOS intent returned null.');

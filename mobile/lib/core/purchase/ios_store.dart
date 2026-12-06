@@ -158,9 +158,7 @@ class IosStore {
       debugPrint('[IAP] $productId is not purchasable here. If it is a new '
           'rung, run scripts/asc_products.py --audit — a rung with no product '
           'behind it cannot be bought.');
-      throw StoreUnavailable(
-          'This price is not on sale in the App Store yet ($productId). '
-          'Please try a different number of photos.');
+      throw ProductNotSold(productId);
     }
 
     final completer = Completer<PurchaseDetails>();
@@ -416,6 +414,24 @@ class PurchaseCancelled implements Exception {
   const PurchaseCancelled();
   @override
   String toString() => 'Purchase cancelled';
+}
+
+/// StoreKit has never heard of this product id.
+///
+/// Its own type because it is the one failure the *server* can do something
+/// about: a rung is only chargeable once its product exists in App Store
+/// Connect, is priced, is localised and has passed review, and StoreKit
+/// reports all four the same way. The caller tells the server which rung it
+/// cannot buy and is quoted the next one up — see
+/// `PhotoPaymentRail._buyThroughAppStore`.
+///
+/// A [StoreUnavailable] so that any caller which does not know about this
+/// still shows something sensible.
+class ProductNotSold extends StoreUnavailable {
+  ProductNotSold(this.productId)
+      : super('This price is not on sale in the App Store yet ($productId).');
+
+  final String productId;
 }
 
 /// StoreKit will not sell this product while an earlier purchase of it is

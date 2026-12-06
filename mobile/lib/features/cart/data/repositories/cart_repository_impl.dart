@@ -124,10 +124,13 @@ class CartRepositoryImpl implements CartRepository {
   Future<Map<String, dynamic>> iosIntent({
     required String clientId,
     required List<String> pictureIds,
+    List<String> unsellableProducts = const [],
   }) async {
     try {
       return await _remoteDataSource.iosIntent(
-          clientId: clientId, pictureIds: pictureIds);
+          clientId: clientId,
+          pictureIds: pictureIds,
+          unsellableProducts: unsellableProducts);
     } on NetworkException {
       rethrow;
     } on ServerException {

@@ -48,9 +48,14 @@ abstract class CartRepository {
   ///
   /// Nothing is bought or granted here. It records what was agreed so the
   /// transaction that comes back later can be matched to it.
+  ///
+  /// [unsellableProducts] are rungs this device has already been quoted and
+  /// StoreKit refused — the server quotes above them instead of repeating one
+  /// that cannot be bought.
   Future<Map<String, dynamic>> iosIntent({
     required String clientId,
     required List<String> pictureIds,
+    List<String> unsellableProducts,
   });
 
   /// POST /client/payments/ios/verify — hand Apple's receipt over for the photos.

@@ -57,6 +57,13 @@ class PhotoPaymentRail {
   /// and the server reads a missing field as exactly that.
   static const _iosPlatform = 'ios';
 
+  /// How many rungs to try before giving up on finding a sellable one.
+  ///
+  /// Low on purpose: every step is dearer than the last, so this is a way out
+  /// of a gap in the catalogue, never a search. Three missing rungs in a row
+  /// is a ladder that needs fixing, not a buyer who should pay more.
+  static const maxRungAttempts = 3;
+
   /// Products on the photo ladder. Boosts (`boost_tier*`) are a different
   /// flow settled by a different service and must never come through here.
   static const productPrefix = 'photos_';
@@ -249,33 +256,55 @@ class PhotoPaymentRail {
     // nothing at all.
     await drainHeld(clientId);
 
-    final intent = _payload(await _repository.iosIntent(
-      clientId: clientId,
-      pictureIds: pictureIds,
-    ));
-    final productId = intent['productId'] as String?;
-    final orderToken = intent['orderToken'] as String?;
-    if (productId == null || orderToken == null) {
-      throw const ServerException('Invalid purchase response.');
-    }
+    // Rungs this device has been quoted and StoreKit would not sell.
+    //
+    // A rung is only chargeable once its product exists in App Store Connect,
+    // is priced, is localised and has passed review — four conditions neither
+    // the server nor this app can see, and which StoreKit reports as a single
+    // "never heard of that id". Rather than dead-ending the checkout at the
+    // payment sheet, the server is told which rung failed and quotes the next
+    // one up.
+    //
+    // Bounded, and the bound matters: each attempt charges *more* than the
+    // last, so walking the ladder indefinitely in search of something sellable
+    // would quietly overcharge somebody. Three tries, then the error.
+    final unsellable = <String>[];
+    for (var attempt = 1; ; attempt++) {
+      final intent = _payload(await _repository.iosIntent(
+        clientId: clientId,
+        pictureIds: pictureIds,
+        unsellableProducts: unsellable,
+      ));
+      final productId = intent['productId'] as String?;
+      final orderToken = intent['orderToken'] as String?;
+      if (productId == null || orderToken == null) {
+        throw const ServerException('Invalid purchase response.');
+      }
 
-    final PurchaseDetails purchase;
-    try {
-      purchase = await IosStore.instance
-          .buy(productId: productId, orderToken: orderToken);
-    } on PurchaseCancelled {
-      // The pending order is left behind on purpose. It grants nothing on its
-      // own, and a buyer who changes their mind twice should not be the reason
-      // a basket cannot be re-quoted.
-      return const RailCancelled();
-    }
+      final PurchaseDetails purchase;
+      try {
+        purchase = await IosStore.instance
+            .buy(productId: productId, orderToken: orderToken);
+      } on PurchaseCancelled {
+        // The pending order is left behind on purpose. It grants nothing on
+        // its own, and a buyer who changes their mind twice should not be the
+        // reason a basket cannot be re-quoted.
+        return const RailCancelled();
+      } on ProductNotSold catch (e) {
+        unsellable.add(e.productId);
+        if (attempt >= maxRungAttempts) rethrow;
+        debugPrint('[PhotoRail] ${e.productId} is not on sale; asking for the '
+            'next rung up (attempt $attempt)');
+        continue;
+      }
 
-    final count = await _settle(
-      clientId: clientId,
-      orderToken: orderToken,
-      purchase: purchase,
-    );
-    return RailGranted(count);
+      final count = await _settle(
+        clientId: clientId,
+        orderToken: orderToken,
+        purchase: purchase,
+      );
+      return RailGranted(count);
+    }
   }
 
   /// Verify with the server, then finish the transaction. In that order.
