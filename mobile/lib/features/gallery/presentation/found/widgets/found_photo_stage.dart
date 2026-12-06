@@ -69,9 +69,10 @@ class FoundPhotoStage extends StatelessWidget {
   final ValueChanged<bool>? onZoomChanged;
 
   /// Shape used for the first frame of a record the server sent no dimensions
-  /// for. It is a starting point, not the answer: [ResolvedAspect] measures the
-  /// image and rebuilds with its real shape, so a panorama is never boxed into
-  /// a 4:3 slot.
+  /// for. It is a starting point, not the answer — a panorama is never left in
+  /// a 4:3 slot — but *who* corrects it differs by medium, which is the whole
+  /// of [ResolvedMediaAspect]: a photograph is measured by decoding it, and a
+  /// clip can only be measured by the player that plays it.
   static const _defaultAspect = 4 / 3;
 
   /// Height of the video player's own bottom controls — 20 dp scrubber,
@@ -94,14 +95,17 @@ class FoundPhotoStage extends StatelessWidget {
     // discussed stays whole and lit above it.
     return CommentPushArea(
       child: Center(
-        child: ResolvedAspect(
-          imageUrl: photo.url,
-          // Videos measure too — [ResolvedAspect] reads their poster frame, so a
-          // clip the server sent no dimensions for still gets its real shape
-          // instead of the stand-in.
+        child: ResolvedMediaAspect(
+          url: photo.url,
+          // Videos do *not* measure the way photographs do, which is the whole
+          // reason this is not [ResolvedAspect]: an `.mp4` is not a decodable
+          // image, so resolving one fails and leaves the fallback behind. A
+          // vertical clip the server sent no dimensions for was therefore boxed
+          // at 4:3 and then cropped to fill it — see [ResolvedMediaAspect].
+          isVideo: photo.isVideo,
           knownAspect: photo.aspectRatio,
           fallback: _defaultAspect,
-          builder: (context, aspect) => LayoutBuilder(
+          builder: (context, aspect, reportAspect) => LayoutBuilder(
             // The stage's own size, which decides whether this photo is short
             // enough to be worth lifting — see [liftedAspect]. AspectRatio
             // alone cannot know: it is handed a shape and fits it.
@@ -124,7 +128,24 @@ class FoundPhotoStage extends StatelessWidget {
                         isActive: isActive,
                         autoPlay: true,
                         loop: true,
-                        fit: BoxFit.cover,
+                        // The same rule the photograph below follows, and for
+                        // the same reason. `cover` was unconditional here,
+                        // which made the box's shape load-bearing without
+                        // anything guaranteeing it was right: a clip boxed on
+                        // the 4:3 fallback had its top and bottom thrown away
+                        // to fill a shape it was never that of.
+                        //
+                        // Lifted, the box is deliberately not the clip's shape
+                        // and filling it is the point — that trade is bounded
+                        // at a tenth of the width by [liftedAspect]. Unlifted,
+                        // the box *is* the clip's shape, so the two fits agree
+                        // — except in the moment before the player reports,
+                        // where `contain` shows the whole frame instead of
+                        // cropping into a guess and then jumping.
+                        fit: lifted ? BoxFit.cover : BoxFit.contain,
+                        // Only the player knows how tall this clip is. The box
+                        // above re-shapes itself when it says.
+                        onAspectResolved: reportAspect,
                         showControls: true,
                         backgroundColor: ext.mediaLetterbox,
                         listenToPauseNotifier: true,

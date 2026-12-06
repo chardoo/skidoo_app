@@ -198,3 +198,91 @@ class _ResolvedAspectState extends State<ResolvedAspect> {
     return widget.builder(context, aspect > 0 ? aspect : widget.fallback);
   }
 }
+
+/// [ResolvedAspect] for media that might be a video.
+///
+/// A photograph can be measured by resolving it: the image provider decodes it
+/// and reports its dimensions, which is what [ResolvedAspect] does and why a
+/// wrong stored shape there is self-correcting.
+///
+/// **A video cannot be measured that way, and this is the trap.** An `.mp4` is
+/// not a decodable image, so resolving one fails, [ResolvedAspect] keeps the
+/// fallback, and a caller that boxes media to the shape it is handed boxes a
+/// 9:16 clip at 4:3. With a filling fit inside that box the clip is then
+/// cropped to a third of its height — the top and bottom of every vertical
+/// video, gone, with nothing on screen to suggest it.
+///
+/// The only thing that knows a clip's shape is the player, once the first
+/// frame has arrived. So the builder is handed a `report` callback to give to
+/// [JpergVideoPlayer.onAspectResolved], and the box re-shapes itself when the
+/// answer comes. Until then it uses the server's dimensions, and the fallback
+/// only if there are none.
+///
+/// For a photograph this is [ResolvedAspect] exactly, with an unused `report`.
+class ResolvedMediaAspect extends StatefulWidget {
+  const ResolvedMediaAspect({
+    super.key,
+    required this.url,
+    required this.isVideo,
+    required this.knownAspect,
+    required this.builder,
+    this.fallback = 4 / 3,
+  });
+
+  final String url;
+
+  /// Which measuring strategy applies. See the class note.
+  final bool isVideo;
+
+  /// The server's `width`/`height`, or null for a record it has none for.
+  final double? knownAspect;
+
+  final double fallback;
+
+  /// `report` is for [JpergVideoPlayer.onAspectResolved] and is a no-op for a
+  /// photograph — passing it unconditionally keeps one builder for both.
+  final Widget Function(
+    BuildContext context,
+    double aspectRatio,
+    ValueChanged<double> report,
+  ) builder;
+
+  @override
+  State<ResolvedMediaAspect> createState() => _ResolvedMediaAspectState();
+}
+
+class _ResolvedMediaAspectState extends State<ResolvedMediaAspect> {
+  /// What the player said, once it knows. Beats the server's value, which has
+  /// been wrong for the same reason it has been wrong for photographs.
+  double? _fromPlayer;
+
+  @override
+  void didUpdateWidget(ResolvedMediaAspect old) {
+    super.didUpdateWidget(old);
+    // A recycled slide showing a different clip. Dropping this is what makes
+    // the player's reset of its own reported value meaningful.
+    if (old.url != widget.url) _fromPlayer = null;
+  }
+
+  void _report(double aspect) {
+    if (!mounted || aspect <= 0 || _fromPlayer == aspect) return;
+    setState(() => _fromPlayer = aspect);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isVideo) {
+      return ResolvedAspect(
+        imageUrl: widget.url,
+        knownAspect: widget.knownAspect,
+        fallback: widget.fallback,
+        builder: (context, aspect) => widget.builder(context, aspect, _report),
+      );
+    }
+
+    final known = widget.knownAspect;
+    final aspect = _fromPlayer ??
+        ((known != null && known > 0) ? known : widget.fallback);
+    return widget.builder(context, aspect, _report);
+  }
+}

@@ -70,14 +70,20 @@ class PostPhotoCarousel extends StatefulWidget {
 
   /// How a video fills its slide.
   ///
-  /// [BoxFit.contain] everywhere, which is this carousel's rule for
-  /// photographs and the right one for clips too: cropping somebody's media to
-  /// fit a phone is a decision the app does not get to make, so anything that
-  /// does not match the screen is letterboxed over its own blurred copy.
+  /// [BoxFit.contain] by default, which is this carousel's rule for
+  /// photographs: anything that does not match the slide is letterboxed over
+  /// its own blurred copy, and nothing is cut.
   ///
-  /// Still a parameter rather than a constant, because a *thumbnail* of a clip
-  /// is a different question — a grid tile is a crop by definition. Only a
-  /// full-bleed slide, where the clip is the subject, has to show all of it.
+  /// **The feed overrides it to [BoxFit.cover]** — see
+  /// [FullBleedEventCard] — so a clip reaches every edge there, at the cost of
+  /// the sides of a vertical one. That is a decision taken with its cost
+  /// known, and the override is why this is a parameter and not a constant.
+  /// A *thumbnail* passes `cover` for a different reason: a grid tile is a
+  /// crop by definition.
+  ///
+  /// The default stays `contain` because the uses that do not say otherwise —
+  /// the smaller discovery card among them — are the ones where the clip is
+  /// content to be read rather than a background to be filled.
   final BoxFit videoFit;
 
   @override
@@ -218,17 +224,25 @@ class _PostPhotoCarouselState extends State<PostPhotoCarousel> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              // The backdrop is the clip's own poster frame, blurred. It is
-              // what fills the card where the video does not reach, and with
-              // the contained fit above that is the band top and bottom of
-              // every vertical clip — so it is not decoration here, it is the
-              // reason a whole, uncropped video can still look full-bleed.
+              // The backdrop is the clip's own poster frame, blurred. It fills
+              // the card wherever the video does not reach.
               //
-              // Kept on a cover fit too, which a thumbnail may pass: even
-              // there a hair of backdrop shows for the frame or two before the
-              // first video frame is decoded.
+              // How much that is depends on [videoFit]. On a contained slide
+              // it is the band top and bottom of every vertical clip, and the
+              // backdrop is the reason a whole, uncropped video can still look
+              // full-bleed. On a covering one — the feed, and any thumbnail —
+              // the video reaches every edge and only a hair of backdrop shows,
+              // for the frame or two before the first video frame is decoded.
+              //
+              // Kept unconditionally for that second case: without it a
+              // covering slide flashes flat colour on every swipe onto a clip.
               MediaBackdrop(
                 url: pic.url,
+                // Without this the bands are a flat placeholder under the
+                // veil — dark — for every clip whose poster frame cannot be
+                // derived. That is most of what "the video has dark edges"
+                // turns out to be; see [MediaBackdrop.blurhash].
+                blurhash: pic.blurhash,
                 child: _SliderVideoItem(
                   url: pic.url,
                   index: index,
@@ -259,6 +273,12 @@ class _PostPhotoCarouselState extends State<PostPhotoCarousel> {
                 children: [
                   MediaBackdrop(
                     url: pic.url,
+                    // Fills the bands while the rung is in flight, instead of
+                    // after it fails. A still almost always resolves, so this
+                    // is a nicety here — unlike on the clip above, where it is
+                    // the difference between the clip's colours and a dark
+                    // rectangle.
+                    blurhash: pic.blurhash,
                     // The same two the child passes, and they have to be: the
                     // backdrop holds its blur back until *this* photo has
                     // arrived, and it finds "this photo" by building the same

@@ -975,19 +975,18 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
             // Video is shown whole, exactly as photographs are — see
             // [PostPhotoCarousel.videoFit].
             //
-            // This was `cover` for a while, to make a clip reach every edge of
-            // the feed. It did, by cropping: 9:16 is the shape phones record
-            // and no screen is that shape, so covering a 19.5:9 screen scales
-            // a vertical clip up by a fifth and throws away the sides —
-            // whoever was framed at the edge of the shot is simply gone, and a
-            // clip someone filmed is not ours to re-crop.
+            // `cover` reaches every edge by cropping: 9:16 is the shape phones
+            // record and no screen is that shape, so covering a 19.5:9 card
+            // scales a vertical clip up by about a fifth and throws away the
+            // sides. Whoever stood at the edge of the shot is simply gone.
+            // That was tried, reported as "some parts are cut", and reverted.
             //
-            // The screen is still filled, just not by the clip: [MediaBackdrop]
-            // paints a blurred, dimmed copy of the clip's own poster frame
-            // across the whole card, so the bands carry the video's light
-            // rather than reading as dead space. Nothing is cut and no edge is
-            // bare — which is the same bargain the photographs here already
-            // strike.
+            // **Filling the card is still the requirement** — it is just not
+            // the clip's job. [MediaBackdrop] paints a blurred, scaled copy of
+            // the clip's own first frame across the whole card, so the bands
+            // carry the video's light rather than reading as dead space. When
+            // that copy is missing the bands go dark, and *that* is the bug to
+            // chase — not this fit. See [MediaBackdrop.blurhash].
             videoFit: BoxFit.contain,
             onDoubleTap: _doubleTapLike,
             onTap: _onCardTapped,

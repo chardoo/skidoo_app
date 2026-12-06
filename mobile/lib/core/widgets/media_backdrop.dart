@@ -38,11 +38,30 @@ import 'package:jperg_app/core/widgets/jperg_image.dart';
 /// same ground the backdrop is knocked back to, so the reveal is the blur
 /// fading up rather than the screen changing colour underneath it.
 ///
-/// A video [url] works without any extra handling: [JpergImage] derives a
+/// ## A video, and why its bands went dark
+///
+/// A video [url] mostly works without extra handling: [JpergImage] derives a
 /// poster frame from it, so the backdrop is a still and there is never a
 /// second decoder running for something nobody can make out anyway. There is
 /// nothing to wait for in that case — a clip's first frame is its own
-/// placeholder — so the backdrop is shown straight away, as before.
+/// placeholder — so the backdrop is shown straight away.
+///
+/// **"Mostly" is the whole problem.** [MediaTransform.videoPoster] returns
+/// null for a clip it cannot derive a frame from — one on somebody else's
+/// host, or an R2 upload the poster backfill has not reached. There is then
+/// nothing to blur, the slot falls through to a flat placeholder, and the
+/// [AppThemeExtension.mediaBackdropVeil] over it is what the viewer actually
+/// sees: a contained clip in wide dark bands, which is the opposite of the
+/// full-bleed look the contained fit was chosen *because* the backdrop
+/// provided.
+///
+/// So [blurhash] is the floor under it. Twenty-odd characters stored on the
+/// row, decoded locally into the clip's own colours — no network, no decoder,
+/// no poster pipeline — which is a far better answer for scenery than a dark
+/// rectangle. The order is: poster frame, else blurhash, else the veil alone.
+///
+/// A caller that has a blurhash and does not pass it gets the dark bands, so
+/// this is worth threading through even where the poster usually resolves.
 class MediaBackdrop extends StatefulWidget {
   const MediaBackdrop({
     super.key,
@@ -50,10 +69,18 @@ class MediaBackdrop extends StatefulWidget {
     required this.child,
     this.ladder = ImageLadder.none,
     this.maxPhysicalWidth,
+    this.blurhash,
   });
 
   /// The image or video the backdrop is made from — the same one [child] draws.
   final String url;
+
+  /// The row's blurhash, used when nothing loadable can be derived from [url].
+  ///
+  /// Matters most for video: see the note on dark bands above. Harmless and
+  /// mildly useful for a photograph too, where it fills the bands during the
+  /// load rather than after a failure.
+  final String? blurhash;
 
   /// The real media, at its own size. Painted over the backdrop.
   final Widget child;
@@ -198,11 +225,20 @@ class _MediaBackdropState extends State<MediaBackdrop> {
                   imageUrl: widget.url,
                   fit: BoxFit.cover,
                   isBlurBackground: true,
+                  blurhash: widget.blurhash,
                   // No spinner on either state: the backdrop is scenery, and a
                   // spinner behind the real media's own spinner reads as a
                   // fault.
-                  placeholder: (_, __) => const JpergImagePlaceholder(),
-                  errorWidget: (_, __, ___) => const JpergImagePlaceholder(),
+                  //
+                  // Both carry the blurhash, and the error one is why this
+                  // parameter exists: a clip with no derivable poster frame
+                  // lands here on every build, and a bare placeholder under
+                  // the veil is the dark band people report. With a hash the
+                  // bands are the clip's own colours instead.
+                  placeholder: (_, __) =>
+                      JpergImagePlaceholder(blurhash: widget.blurhash),
+                  errorWidget: (_, __, ___) =>
+                      JpergImagePlaceholder(blurhash: widget.blurhash),
                 ),
               ),
             ),

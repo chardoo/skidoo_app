@@ -72,6 +72,7 @@ class JpergVideoPlayer extends StatefulWidget {
     // ── Coordination ──────────────────────────────────────────────────────
     this.isActive = true,
     this.listenToPauseNotifier = true,
+    this.onAspectResolved,
     // ── Look ────────────────────────────────────────────────────────────────
     this.colorFilter,
   });
@@ -148,6 +149,22 @@ class JpergVideoPlayer extends StatefulWidget {
 
   /// Subscribe to [VideoPauseNotifier.pauseAll]. Defaults to true.
   final bool listenToPauseNotifier;
+
+  /// The clip's real width ÷ height, once the platform player reports it.
+  ///
+  /// For a caller that has to *box* the video rather than hand it a box —
+  /// where overlays hug the media's edges, so the shape has to be decided one
+  /// level above this widget.
+  ///
+  /// It exists because the shape of a clip cannot be measured the way a
+  /// photograph's can. [ResolvedAspect] resolves an image provider, and an
+  /// `.mp4` is not a decodable image: it fails, falls back, and the caller
+  /// boxes a vertical clip at 4:3. Only the player knows, and only once the
+  /// first frame has arrived.
+  ///
+  /// Fires after the frame that learned it, never during build, and only when
+  /// the value actually changes — a caller is free to `setState` on it.
+  final ValueChanged<double>? onAspectResolved;
 
   /// Optional colour grade applied to the video surface (e.g.
   /// [JpergFilters.vibrant]) so feed video matches the photo grading.
@@ -240,8 +257,37 @@ class _JpergVideoPlayerState extends State<JpergVideoPlayer>
       _videoSize = ctrl.value.size;
       _controlsVisible = true;
     });
+    _announceAspect();
 
     _syncPlayback();
+  }
+
+  /// The aspect ratio last handed to [widget.onAspectResolved].
+  ///
+  /// Kept so the callback fires on a real change rather than on every value
+  /// tick — the controller notifies several times a second while playing, and
+  /// a caller that rebuilds on this would rebuild on all of them.
+  double? _reportedAspect;
+
+  /// Tell the caller the clip's real shape, after this frame.
+  ///
+  /// Deferred to a post-frame callback because both callers of this run inside
+  /// `setState`, and a parent that calls `setState` in response would be
+  /// rebuilding during a build. Guarded on `mounted` for the same reason any
+  /// deferred callback is: the slide may have been swiped away.
+  void _announceAspect() {
+    final report = widget.onAspectResolved;
+    if (report == null) return;
+    final size = _videoSize;
+    if (size == null || size.width <= 0 || size.height <= 0) return;
+
+    final aspect = size.width / size.height;
+    if (_reportedAspect == aspect) return;
+    _reportedAspect = aspect;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) report(aspect);
+    });
   }
 
   /// Single listener for the controller's value. Only meaningful transitions
@@ -264,6 +310,9 @@ class _JpergVideoPlayerState extends State<JpergVideoPlayer>
     }
     if (value.isInitialized && value.size != _videoSize) {
       setState(() => _videoSize = value.size);
+      // A clip whose size arrives late, or corrects itself once the first
+      // frame is decoded. The caller boxed it on a guess until now.
+      _announceAspect();
     }
 
     _checkEnded(value);
@@ -316,6 +365,10 @@ class _JpergVideoPlayerState extends State<JpergVideoPlayer>
       setState(() {
         _playerReady = false;
         _videoSize = null;
+        // Forgotten along with the size, so the next clip is announced even if
+        // it happens to be the same shape — a recycled slide showing a
+        // different video has a caller that has reset its own guess.
+        _reportedAspect = null;
       });
       _initPlayer();
     } else if (_playerReady && old.isActive != widget.isActive) {
