@@ -142,11 +142,25 @@ class IosStore {
     final response = await _iap.queryProductDetails({productId});
     if (response.notFoundIDs.contains(productId) ||
         response.productDetails.isEmpty) {
-      // The ladder and App Store Connect have drifted: the server quoted a rung
-      // whose product does not exist. Nothing the buyer can do, so say so
-      // plainly rather than letting StoreKit fail obscurely.
+      // The ladder and App Store Connect have drifted: the server quoted a
+      // rung whose product does not exist, is missing its price or
+      // localization, or has not been submitted. StoreKit reports all four the
+      // same way — as an id it has never heard of.
+      //
+      // **Almost always it is the first**, and almost always after the ladder
+      // gained rungs that nobody created yet: `RUNGS` is the server's idea of
+      // what can be charged, and App Store Connect is the only thing that
+      // makes one sellable. `scripts/asc_products.py --audit` names the gap
+      // and `--create --yes && --price --yes && --localize --yes` closes it.
+      //
+      // Nothing the buyer can do either way, so the message says which side is
+      // broken rather than implying they chose a bad price.
+      debugPrint('[IAP] $productId is not purchasable here. If it is a new '
+          'rung, run scripts/asc_products.py --audit — a rung with no product '
+          'behind it cannot be bought.');
       throw StoreUnavailable(
-          'This price is not available in the App Store ($productId)');
+          'This price is not on sale in the App Store yet ($productId). '
+          'Please try a different number of photos.');
     }
 
     final completer = Completer<PurchaseDetails>();
