@@ -38,6 +38,7 @@ class AppConfig {
     this.premiumDeliveryHours = 48,
     this.iosPhotoIapEnabled = true,
     this.iosPriceMarkupPercent = 0,
+    this.iosCommissionBuyerSharePercent = 100,
   });
 
   /// Whether ad slots appear in the home feed.
@@ -134,6 +135,21 @@ class AppConfig {
   /// from the server's quote, never from arithmetic done here.
   final int iosPriceMarkupPercent;
 
+  /// How much of that commission the **buyer** carries, as a percentage.
+  ///
+  /// The remainder comes off what the creator is credited. 100 grosses the
+  /// price all the way up and leaves the creator whole; 0 charges the asked
+  /// price and takes Apple's cut out of their earnings; 50 splits it.
+  ///
+  /// Every price drawn on an iPhone depends on this, because the gross-up is
+  /// `commission x buyerShare` and not the commission alone — see
+  /// [IosDisplayPrice]. Reading only the commission is how a badge came to say
+  /// GHS 7 over a charge of GHS 5.52.
+  ///
+  /// **Defaults to 100**, matching the column, so a server too old to send it
+  /// behaves as this platform did before the split existed.
+  final int iosCommissionBuyerSharePercent;
+
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     final data = json['data'] is Map<String, dynamic>
         ? json['data'] as Map<String, dynamic>
@@ -186,6 +202,8 @@ class AppConfig {
       iosPhotoIapEnabled: data['ios_photo_iap_enabled'] as bool? ?? true,
       iosPriceMarkupPercent:
           (data['ios_price_markup_percent'] as num?)?.toInt() ?? 0,
+      iosCommissionBuyerSharePercent:
+          (data['ios_commission_buyer_share_percent'] as num?)?.toInt() ?? 100,
     );
   }
 
@@ -204,6 +222,7 @@ class AppConfig {
         'content_tags': contentTags,
         'ios_photo_iap_enabled': iosPhotoIapEnabled,
         'ios_price_markup_percent': iosPriceMarkupPercent,
+        'ios_commission_buyer_share_percent': iosCommissionBuyerSharePercent,
       };
 
   AppConfig copyWith({
@@ -217,6 +236,7 @@ class AppConfig {
     List<String>? contentTags,
     bool? iosPhotoIapEnabled,
     int? iosPriceMarkupPercent,
+    int? iosCommissionBuyerSharePercent,
   }) {
     return AppConfig(
       adsEnabled: adsEnabled ?? this.adsEnabled,
@@ -231,6 +251,8 @@ class AppConfig {
       iosPhotoIapEnabled: iosPhotoIapEnabled ?? this.iosPhotoIapEnabled,
       iosPriceMarkupPercent:
           iosPriceMarkupPercent ?? this.iosPriceMarkupPercent,
+      iosCommissionBuyerSharePercent: iosCommissionBuyerSharePercent ??
+          this.iosCommissionBuyerSharePercent,
     );
   }
 }
