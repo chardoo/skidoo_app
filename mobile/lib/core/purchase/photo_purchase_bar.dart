@@ -119,21 +119,6 @@ class _PhotoPurchaseBarState extends State<PhotoPurchaseBar> {
                   fullWidth: true,
                   borderRadius: AppRadius.pill,
                 ),
-                // Why the button does not say what the badges add up to. Only
-                // on the App Store rail, and only once the real figure is on
-                // screen — explaining a surcharge that is not shown yet would
-                // be a warning about nothing.
-                if (paid > 0 && _amount.note != null) ...[
-                  SizedBox(height: AppSpacing.sm.h),
-                  Text(
-                    _amount.note!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: ext.searchHintColor,
-                      fontSize: 12.sp,
-                    ),
-                  ),
-                ],
                 if (_announcesFreeSaves && free > 0 && paid > 0) ...[
                   SizedBox(height: AppSpacing.sm.h),
                   Text(

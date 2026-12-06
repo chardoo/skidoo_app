@@ -43,16 +43,18 @@ void main() {
     expect(amount.total, 'GHS 35.00');
   });
 
-  test('and there is no note to explain, because nothing was added', () {
-    // The caption accounts for the gap between the badges and the charge.
-    // Off this rail there is no gap, and a line saying so would be noise on
-    // every Android checkout.
+  test('and no quote is fetched, because the sum is already the charge', () {
+    // Off this rail Paystack charges the sum of the badges to the pesewa, so
+    // there is nothing to ask the server and nothing to explain. The line
+    // that used to sit under the button — "includes 30% App Store fees and
+    // rounding" — is gone with the gap it described: the badges now carry the
+    // App Store figure themselves.
     final selection = selectionOf([photo('pic-1')]);
     final amount = AppStoreTotal(selection);
     addTearDown(amount.dispose);
 
-    expect(amount.note, isNull);
     expect(amount.quote, isNull);
+    expect(amount.total, 'GHS 5.00');
   });
 
   test('the total follows the selection', () {

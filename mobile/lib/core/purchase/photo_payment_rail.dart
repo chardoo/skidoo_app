@@ -69,6 +69,18 @@ class PhotoPaymentRail {
   /// refuse to retry — see [start].
   bool get _canUseAppStore => !kIsWeb && Platform.isIOS;
 
+  /// Whether photos are sold through the App Store on this device, asked of
+  /// nobody in particular.
+  ///
+  /// The same question as [usesAppStore], available without an instance so
+  /// that *drawing* a price does not require resolving the rail that charges
+  /// for it. `IosDisplayPrice` is the caller. Kept here, and delegated to
+  /// below, because one predicate with two spellings is two predicates.
+  static bool get appStoreHere =>
+      !kIsWeb &&
+      Platform.isIOS &&
+      AppConfigRepository.current.iosPhotoIapEnabled;
+
   /// Whether this device would use In-App Purchase for photos right now.
   ///
   /// Only ever true on an iPhone. Worth asking before drawing a total, because

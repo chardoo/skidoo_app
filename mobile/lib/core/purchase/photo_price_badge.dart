@@ -4,6 +4,7 @@ import 'package:jperg_app/core/theme/app_radius.dart';
 import 'package:jperg_app/core/theme/app_spacing.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/theme/app_icons.dart';
+import 'package:jperg_app/core/purchase/ios_display_price.dart';
 
 /// The amount on a photo that has to be bought — "GHS 20".
 ///
@@ -34,9 +35,15 @@ class PhotoPriceBadge extends StatelessWidget {
   ///
   /// A tag on a thumbnail is a glance, and two decimal places of nothing is
   /// noise at 11sp. Real pesewas still show.
+  ///
+  /// On an iPhone the figure is the App Store one — see [IosDisplayPrice].
+  /// This is the chokepoint for that, and the reason it lives in the formatter
+  /// rather than at the eight widgets that draw a price: a badge that showed
+  /// the bare price would sit next to a Buy button quoting a larger one.
   static String format(double price) {
-    final whole = price.truncateToDouble() == price;
-    return 'GHS ${whole ? price.toStringAsFixed(0) : price.toStringAsFixed(2)}';
+    final shown = IosDisplayPrice.of(price);
+    final whole = shown.truncateToDouble() == shown;
+    return 'GHS ${whole ? shown.toStringAsFixed(0) : shown.toStringAsFixed(2)}';
   }
 
   /// The checkout form: "GHS 120.00", always two decimals.
@@ -45,8 +52,12 @@ class PhotoPriceBadge extends StatelessWidget {
   /// differently and it is right to: this is the amount about to be charged,
   /// and an amount someone is being asked to approve should look like money
   /// rather than like a label.
+  ///
+  /// Adjusted on the App Store rail for the same reason as [format]. This is
+  /// what the button says until the server's own quote arrives, so leaving it
+  /// bare would make the figure jump upward the moment it did.
   static String formatTotal(double amount) =>
-      'GHS ${amount.toStringAsFixed(2)}';
+      'GHS ${IosDisplayPrice.of(amount).toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {

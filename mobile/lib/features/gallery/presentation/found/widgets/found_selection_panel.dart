@@ -105,21 +105,6 @@ class _FoundSelectionPanelState extends State<FoundSelectionPanel> {
                   fullWidth: true,
                   borderRadius: AppRadius.pill,
                 ),
-                // Why the button does not say what the badges add up to. Only
-                // on the App Store rail, and only once the real figure is on
-                // screen — explaining a surcharge that is not shown yet would
-                // be a warning about nothing.
-                if (_amount.note != null) ...[
-                  SizedBox(height: AppSpacing.xs.h),
-                  Text(
-                    _amount.note!,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: ext.searchHintColor,
-                      fontSize: 11.sp,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

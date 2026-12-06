@@ -77,28 +77,16 @@ class AppStoreTotal extends ChangeNotifier {
   String get total =>
       _quote?.label ?? PhotoPriceBadge.formatTotal(_selection.total);
 
-  /// The line under the button, accounting for the gap between the badges and
-  /// the charge. Null when there is no gap to account for.
-  ///
-  /// Two reasons the figures differ and both are named, because somebody
-  /// adding the badges up gets a third number and deserves to know why: the
-  /// store's cut, and the rounding to a price point Apple actually sells.
-  ///
-  /// The percentage is the configured one rather than a hardcoded 30 — an
-  /// admin on the Small Business Program sets 15, and a note insisting on 30
-  /// would be wrong on every sale. It says "App Store fees" rather than
-  /// "Apple's commission" deliberately: the setting is the share taken out of
-  /// the charge, which an admin may set above Apple's own rate, and this must
-  /// not put a number in Apple's mouth that Apple did not ask for.
-  String? get note {
-    if (_quote == null) return null;
-    final photos = PhotoPriceBadge.formatTotal(_selection.total);
-    final percent = AppConfigRepository.current.iosPriceMarkupPercent;
-    if (percent <= 0) {
-      return 'Photos $photos · rounded up to an App Store price';
-    }
-    return 'Photos $photos · includes $percent% App Store fees and rounding';
-  }
+  // There is deliberately no explanatory line under the button any more.
+  //
+  // It used to read "Photos GHS 20.00 · includes 30% App Store fees and
+  // rounding", written when the badges showed the creator's bare price and
+  // the button showed the charge — the note existed to account for the gap.
+  // The badges now carry the App Store figure themselves (see
+  // [IosDisplayPrice]), so the note was explaining a difference the screen no
+  // longer shows, in the language of fees rather than price. Removed on that
+  // basis: a buyer reads one number on the photograph and a matching one on
+  // the button.
 
   void _onChanged() {
     final rail = _rail;
