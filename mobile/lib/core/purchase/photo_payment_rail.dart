@@ -292,7 +292,24 @@ class PhotoPaymentRail {
         return const RailCancelled();
       } on ProductNotSold catch (e) {
         unsellable.add(e.productId);
-        if (attempt >= maxRungAttempts) rethrow;
+        if (attempt >= maxRungAttempts) {
+          // Out of attempts. The buyer must not be shown a sentence about
+          // price points: whichever of the four reasons it is — no product,
+          // no price, no localization, not reviewed — it is ours, it is
+          // invisible from here, and "this price is not available" reads as
+          // though they chose a bad number of photos.
+          //
+          // The ladder should make this unreachable: generate it with
+          // `--propose --ready`, which carries only rungs whose product is
+          // live. This is the net under that, for a product withdrawn after
+          // the ladder was generated.
+          debugPrint('[PhotoRail] no sellable rung after $attempt attempts '
+              '(tried ${unsellable.join(", ")}) — the ladder is ahead of App '
+              'Store Connect; regenerate it with --propose --ready');
+          throw const StoreUnavailable(
+              'Photo purchases are briefly unavailable. Please try again in '
+              'a few minutes.');
+        }
         debugPrint('[PhotoRail] ${e.productId} is not on sale; asking for the '
             'next rung up (attempt $attempt)');
         continue;
