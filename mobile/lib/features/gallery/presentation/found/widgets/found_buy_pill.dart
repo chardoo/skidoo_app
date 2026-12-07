@@ -28,6 +28,15 @@ class FoundBuyPill extends StatelessWidget {
   final Photo photo;
   final PhotoSelection selection;
 
+  /// This photo's price as the badge would draw it — read twice here, once in
+  /// the pill and once in what a screen reader says, and they must not be two
+  /// different numbers.
+  static String _label(Photo photo) => PhotoPriceBadge.format(
+        photo.price,
+        iosPriceCents: photo.iosPriceCents,
+        iosProductId: photo.iosProductId,
+      );
+
   @override
   Widget build(BuildContext context) {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
@@ -41,9 +50,9 @@ class FoundBuyPill extends StatelessWidget {
           button: true,
           selected: selected,
           label: selected
-              ? 'Buying this photo for ${PhotoPriceBadge.format(photo.price)}. '
+              ? 'Buying this photo for ${_label(photo)}. '
                   'Tap to remove it'
-              : 'Buy this photo for ${PhotoPriceBadge.format(photo.price)}',
+              : 'Buy this photo for ${_label(photo)}',
           child: GestureDetector(
             onTap: () => selection.toggle(photo.id),
             child: Container(
@@ -67,7 +76,7 @@ class FoundBuyPill extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    PhotoPriceBadge.format(photo.price),
+                    _label(photo),
                     style: TextStyle(
                       color:
                           selected ? const Color(0xFF1A1A1A) : ext.publicAmber,

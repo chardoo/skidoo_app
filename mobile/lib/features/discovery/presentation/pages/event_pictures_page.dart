@@ -47,6 +47,12 @@ List<Photo> photosOfEvent(EventDiscovery event) => [
           // the photo reads "Public" accordingly.
           true,
           eventId: event.id,
+          // Carried across, or the album's chosen App Store price is lost on
+          // the way into the viewer and the badge falls back to grossing the
+          // creator's own price up — the two figures this feature exists to
+          // stop disagreeing.
+          iosPriceCents: p.iosPriceCents,
+          iosProductId: p.iosProductId,
           likeCount: p.likeCount,
           commentCount: p.commentCount,
           isLikedByUser: p.isLikedByUser,

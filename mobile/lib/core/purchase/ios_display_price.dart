@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart';
+
+import 'package:jperg_app/core/purchase/ios_store.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 
@@ -21,6 +24,74 @@ import 'package:jperg_app/features/admin/data/repositories/app_config_repository
 /// forgot which rail it is on.
 class IosDisplayPrice {
   const IosDisplayPrice._();
+
+  // ── A price the creator chose ──────────────────────────────────────────────
+  //
+  // Everything below this block is the arithmetic for an album with *no* App
+  // Store price. An album with one needs none of it: the creator picked a
+  // price point, the server charges that product once per photograph, and the
+  // badge's only job is to say what Apple will ask for one.
+  //
+  // Which is not a number this app should compute either. StoreKit knows the
+  // buyer's storefront and its own localised formatting — "GH₵ 55.00",
+  // "₦ 4,500", "€ 3,49" — and asking it is the only way the badge agrees with
+  // the payment sheet in every country without a rate anybody maintains.
+
+  /// Apple's own price string per product id, once it has answered.
+  static final Map<String, String> _storeKitPrices = {};
+
+  /// Product ids already asked about, answered or not. StoreKit returning
+  /// nothing is an answer: the product is missing, and asking again on every
+  /// repaint would be a round trip per frame.
+  static final Set<String> _asked = {};
+
+  /// Bumped when a price arrives, so badges already on screen repaint with
+  /// Apple's string instead of the dollar fallback they drew first.
+  ///
+  /// A notifier rather than a callback because the badge is drawn in grids,
+  /// dozens at a time, by widgets that have no idea a network call is
+  /// involved. They listen; nothing has to be told to warm anything.
+  static final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  /// What Apple will charge for one photograph priced at [productId].
+  ///
+  /// Apple's own localised string once StoreKit has answered, and until then
+  /// the dollar amount, which is the price point's own currency and exactly
+  /// what the Ghana storefront bills. Never null and never blank: a priced
+  /// photo with no badge reads as free.
+  ///
+  /// The first call for a product starts a fetch and returns the fallback;
+  /// [revision] fires when the real string lands.
+  static String label(int cents, String? productId) {
+    if (productId != null && productId.isNotEmpty) {
+      final known = _storeKitPrices[productId];
+      if (known != null && known.isNotEmpty) return known;
+      _ask(productId);
+    }
+    return '\$${(cents / 100).toStringAsFixed(2)}';
+  }
+
+  static void _ask(String productId) {
+    // Off an iPhone there is no StoreKit to ask and the dollar figure is all
+    // there is. `appStoreHere` rather than the platform alone: with photo IAP
+    // switched off, nothing here is what anybody is charged.
+    if (!PhotoPaymentRail.appStoreHere) return;
+    if (!_asked.add(productId)) return;
+    IosStore.instance.pricesFor({productId}).then((prices) {
+      final price = prices[productId];
+      if (price == null || price.isEmpty) {
+        // A chosen price whose product is missing, unpriced, unlocalised or
+        // unreviewed — StoreKit reports all four the same way. The badge
+        // keeps the dollar figure, which is still the amount the server will
+        // charge, and the checkout is where it becomes a real problem.
+        debugPrint('[IAP] $productId has no App Store price; '
+            'showing the dollar amount. Run scripts/asc_products.py --audit');
+        return;
+      }
+      _storeKitPrices[productId] = price;
+      revision.value++;
+    });
+  }
 
   /// Whether prices here need adjusting before they are shown.
   ///

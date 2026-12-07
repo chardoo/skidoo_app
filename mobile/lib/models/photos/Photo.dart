@@ -20,6 +20,28 @@ class Photo {
   final String url;
   final String userId;
   final double price;
+
+  /// What this costs on an iPhone, in US cents, when its album has been given
+  /// an App Store price — and null when it has not.
+  ///
+  /// **An App Store price point, not an amount**, which is what makes it
+  /// exact: the server names a product for it and StoreKit charges that
+  /// product, so the figure on the badge is the figure on Apple's sheet. An
+  /// album without one is still quoted the old way, by grossing [price] up
+  /// and rounding to a rung. Read it through `IosDisplayPrice`, never here —
+  /// see the note on that class.
+  final int? iosPriceCents;
+
+  /// The App Store product that charges [iosPriceCents], as the server named
+  /// it. Null together with it.
+  ///
+  /// **Taken from the payload rather than built from the cents here.** A
+  /// product id is a name Apple holds, and the one thing worse than not
+  /// knowing it is guessing it: an id that looks right is an id StoreKit has
+  /// never heard of, and the symptom is a badge that silently never shows
+  /// Apple's own price. The server owns the naming — see `product_id` in
+  /// main/app/services/ios_iap.py.
+  final String? iosProductId;
   final String eventDate;
   late String? identification;
   final bool isPublic;
@@ -130,6 +152,8 @@ class Photo {
   Photo(this.id, this.eventName, this.imageId, this.url, this.userId,
       this.price, this.eventDate, this.identification, this.isPublic,
       {this.eventId = '',
+      this.iosPriceCents,
+      this.iosProductId,
       this.likeCount = 0,
       this.commentCount = 0,
       this.isLikedByUser = false,
@@ -221,6 +245,8 @@ class Photo {
       eventId: _pick([event], ['id']).isNotEmpty
           ? _pick([event], ['id'])
           : _pick([picture, json], ['eventId']),
+      iosPriceCents: (picture['iosPriceCents'] as num?)?.toInt(),
+      iosProductId: picture['iosProductId']?.toString(),
       likeCount: (picture['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (picture['commentCount'] as num?)?.toInt() ?? 0,
       isLikedByUser: (picture['isLikedByUser'] ?? false) as bool,
@@ -266,6 +292,8 @@ class Photo {
       json["identification"],
       json['public'] ?? false,
       eventId: json["event"]["id"]?.toString() ?? '',
+      iosPriceCents: (json['iosPriceCents'] as num?)?.toInt(),
+      iosProductId: json['iosProductId']?.toString(),
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
       isLikedByUser: json['isLikedByUser'] as bool? ?? false,
@@ -300,6 +328,8 @@ class Photo {
         "url": url,
         "userId": userId,
         "price": price,
+        "iosPriceCents": iosPriceCents,
+        "iosProductId": iosProductId,
         "eventDate": eventDate,
         "identification": identification,
       };

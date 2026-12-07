@@ -105,8 +105,37 @@ class AppStoreTotal extends ChangeNotifier {
   /// The App Store figure once it has arrived; the sum of the badges until
   /// then, and for good on every other rail — where it is not an
   /// approximation but exactly what will be charged.
+  ///
+  /// **A basket of chosen prices needs no quote to be exact**, and says so
+  /// immediately. Every photograph costs an App Store price point, so the
+  /// total is the sum of those points — the same arithmetic the server does,
+  /// on the same integers, in the same currency. Waiting for the round trip
+  /// would show a grossed-up cedi figure first and then replace it with a
+  /// dollar one, which is the figure jumping under somebody's finger as they
+  /// decide whether to pay.
   String get total =>
-      _quote?.label ?? PhotoPriceBadge.formatTotal(_selection.total);
+      _chosenTotal ?? _quote?.label ?? PhotoPriceBadge.formatTotal(_selection.total);
+
+  /// The basket's cost in US dollars when every photograph in it has a chosen
+  /// price, and null otherwise — including for a basket that mixes chosen
+  /// prices with albums that have none, where only the server's quote is
+  /// right.
+  ///
+  /// In cents throughout. This is money, and a sum of dollar doubles is how a
+  /// basket of 37 photographs comes to differ from the server's figure by a
+  /// cent that nobody can account for.
+  String? get _chosenTotal {
+    if (_rail == null) return null;
+    final photos = _selection.paid;
+    if (photos.isEmpty) return null;
+    var cents = 0;
+    for (final photo in photos) {
+      final chosen = photo.iosPriceCents;
+      if (chosen == null || chosen <= 0) return null;
+      cents += chosen;
+    }
+    return '\$${(cents / 100).toStringAsFixed(2)}';
+  }
 
   // There is deliberately no explanatory line under the button any more.
   //
@@ -133,10 +162,27 @@ class AppStoreTotal extends ChangeNotifier {
   /// Rounding each share on its own and hoping is what leaves seven badges
   /// adding up to a pesewa more than the amount being charged — and somebody
   /// checking the arithmetic is precisely who this is for.
+  /// Only for a basket of rounded prices, and that exclusion is the point.
+  ///
+  /// A chosen price needs no dividing: the badge already shows what one
+  /// photograph costs, exactly, and splitting a basket total back across
+  /// those badges could only replace a true figure with an approximate one.
+  ///
+  /// A **mixed** basket is left alone too, which is the less obvious half. The
+  /// charge then covers both kinds at once, so dividing it across the rounded
+  /// photographs in proportion to their prices would hand them the chosen
+  /// photographs' money as well — badges well above what those photos cost,
+  /// to make up a total they are not solely responsible for. Those badges fall
+  /// back to the per-photo approximation instead, which is what every album
+  /// without a chosen price shows everywhere else in the app.
   void _redistribute() {
     final quote = _quote;
     final photos = _selection.paid;
     if (quote == null || photos.isEmpty) {
+      IosDisplayPrice.shareBasket(null);
+      return;
+    }
+    if (photos.any((p) => (p.iosPriceCents ?? 0) > 0)) {
       IosDisplayPrice.shareBasket(null);
       return;
     }

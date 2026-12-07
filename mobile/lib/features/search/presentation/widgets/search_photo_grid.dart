@@ -155,6 +155,8 @@ class SearchPhotoTile extends StatelessWidget {
               bottom: 6.h,
               child: PhotoPriceBadge(
                 price: photo.price,
+                iosPriceCents: photo.iosPriceCents,
+                iosProductId: photo.iosProductId,
                 muted: !selected,
                 compact: true,
               ),

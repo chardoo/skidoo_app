@@ -14,6 +14,15 @@ class EventPicture {
   /// a photo priced 0.50 into 0 — free, given away — and undercharged 6.27 by
   /// the 27 pesewas.
   final double price;
+
+  /// What this costs on an iPhone, in US cents, when its album has an App
+  /// Store price — null when it has not. See `Photo.iosPriceCents`, and read
+  /// it through `IosDisplayPrice` rather than here.
+  final int? iosPriceCents;
+
+  /// The App Store product that charges it, as the server named it — never
+  /// built from the cents here. See `Photo.iosProductId`.
+  final String? iosProductId;
   final MediaType mediaType;
   final bool owner;
   final int likeCount;
@@ -46,6 +55,8 @@ class EventPicture {
     required this.url,
     required this.imageId,
     required this.price,
+    this.iosPriceCents,
+    this.iosProductId,
     this.isPurchased = false,
     this.mediaType = MediaType.photo,
     this.owner = false,
@@ -80,6 +91,11 @@ class EventPicture {
         'url': url,
         'imageId': imageId,
         'price': price,
+        // Round-trips through the session cache with everything else: a
+        // cached card that lost this would start drawing the old grossed-up
+        // figure next to one that kept it.
+        if (iosPriceCents != null) 'iosPriceCents': iosPriceCents,
+        if (iosProductId != null) 'iosProductId': iosProductId,
         'mediaType': isVideo ? 'video' : 'photo',
         'owner': owner,
         'like_count': likeCount,
@@ -105,6 +121,8 @@ class EventPicture {
       url: json['url']?.toString() ?? '',
       imageId: json['imageId']?.toString() ?? '',
       price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      iosPriceCents: (json['iosPriceCents'] as num?)?.toInt(),
+      iosProductId: json['iosProductId']?.toString(),
       mediaType: typeRaw == 'video' ? MediaType.video : MediaType.photo,
       owner: json['owner'] == true,
       isPurchased:

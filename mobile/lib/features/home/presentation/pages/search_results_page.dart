@@ -602,7 +602,11 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                               SizedBox(width: 3.w),
                               Text(
                                 isPaid
-                                    ? PhotoPriceBadge.format(photo.price)
+                                    ? PhotoPriceBadge.format(
+                                        photo.price,
+                                        iosPriceCents: photo.iosPriceCents,
+                                        iosProductId: photo.iosProductId,
+                                      )
                                     : 'Free',
                                 style: TextStyle(
                                   color: isPaid

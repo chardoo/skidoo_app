@@ -5,6 +5,7 @@ import 'package:jperg_app/core/theme/app_spacing.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/theme/app_icons.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
+import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 
 /// The amount on a photo that has to be bought — "GHS 20".
 ///
@@ -21,6 +22,8 @@ class PhotoPriceBadge extends StatelessWidget {
     super.key,
     required this.price,
     this.photoId,
+    this.iosPriceCents,
+    this.iosProductId,
     this.muted = false,
     this.compact = false,
   });
@@ -30,6 +33,16 @@ class PhotoPriceBadge extends StatelessWidget {
   /// Which photo this is, so the badge can show its share of a basket being
   /// checked out. Optional: a grid with no basket behind it has none.
   final String? photoId;
+
+  /// The album's chosen App Store price and the product that charges it,
+  /// straight off the photo. Null on an album that has none.
+  ///
+  /// **Pass them wherever the photo is in hand**, which is everywhere this
+  /// badge is drawn. A badge given only [price] falls back to grossing that
+  /// up and snapping it to a rung — right for an album with no chosen price
+  /// and wrong, by Apple's commission, for one that has.
+  final int? iosPriceCents;
+  final String? iosProductId;
 
   final bool muted;
 
@@ -49,7 +62,23 @@ class PhotoPriceBadge extends StatelessWidget {
   /// rather than its own grossed-up price — see [IosDisplayPrice.shareOf].
   /// Without it the badges on a checkout screen do not add up to the button
   /// above them, which is the thing everybody tries to do first.
-  static String format(double price, {String? photoId}) {
+  /// A chosen App Store price short-circuits all of it — see
+  /// [IosDisplayPrice.label]. There is nothing to gross up, nothing to snap
+  /// and nothing to divide out of a basket: the creator picked the amount
+  /// Apple charges for one photograph, so the badge says that amount, in
+  /// Apple's own words for this buyer's storefront. It is not in GHS and must
+  /// not be labelled as though it were.
+  static String format(
+    double price, {
+    String? photoId,
+    int? iosPriceCents,
+    String? iosProductId,
+  }) {
+    if (iosPriceCents != null &&
+        iosPriceCents > 0 &&
+        PhotoPaymentRail.appStoreHere) {
+      return IosDisplayPrice.label(iosPriceCents, iosProductId);
+    }
     final shown = IosDisplayPrice.shareOf(photoId) ?? IosDisplayPrice.of(price);
     final whole = shown.truncateToDouble() == shown;
     return 'GHS ${whole ? shown.toStringAsFixed(0) : shown.toStringAsFixed(2)}';
@@ -70,10 +99,27 @@ class PhotoPriceBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilt when Apple answers with a localised price, so a badge that drew
+    // the dollar fallback on first paint corrects itself rather than waiting
+    // for the grid to scroll. Costs nothing on an album with no chosen price:
+    // the notifier never fires.
+    return ValueListenableBuilder<int>(
+      valueListenable: IosDisplayPrice.revision,
+      builder: (context, _, __) => _pill(context),
+    );
+  }
+
+  Widget _pill(BuildContext context) {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
+    final text = format(
+      price,
+      photoId: photoId,
+      iosPriceCents: iosPriceCents,
+      iosProductId: iosProductId,
+    );
 
     return Semantics(
-      label: 'Costs ${format(price, photoId: photoId)}',
+      label: 'Costs $text',
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: (compact ? AppSpacing.xs : AppSpacing.sm).w,
@@ -85,7 +131,7 @@ class PhotoPriceBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.pill.r),
         ),
         child: Text(
-          format(price, photoId: photoId),
+          text,
           style: TextStyle(
             // Dark text on amber. The pill is light enough that white would
             // fail contrast at this size.

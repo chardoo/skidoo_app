@@ -268,61 +268,110 @@ class PhotoPaymentRail {
     // Bounded, and the bound matters: each attempt charges *more* than the
     // last, so walking the ladder indefinitely in search of something sellable
     // would quietly overcharge somebody. Three tries, then the error.
+    // What is still unpaid for. A basket is several purchases now — one per
+    // price, cut into tens — and this shrinks as each settles, which is what
+    // makes re-quoting safe: a basket re-quoted after a partial payment must
+    // never re-offer the photographs already paid for.
+    final remaining = <String>[...pictureIds];
     final unsellable = <String>[];
-    for (var attempt = 1; ; attempt++) {
+    var granted = 0;
+    var attempt = 1;
+
+    while (remaining.isNotEmpty) {
       final intent = _payload(await _repository.iosIntent(
         clientId: clientId,
-        pictureIds: pictureIds,
+        pictureIds: remaining,
         unsellableProducts: unsellable,
       ));
-      final productId = intent['productId'] as String?;
-      final orderToken = intent['orderToken'] as String?;
-      if (productId == null || orderToken == null) {
+      final orders = iosOrdersOf(intent, fallbackPictureIds: remaining);
+      if (orders.isEmpty) {
         throw const ServerException('Invalid purchase response.');
       }
 
-      final PurchaseDetails purchase;
-      try {
-        purchase = await IosStore.instance
-            .buy(productId: productId, orderToken: orderToken);
-      } on PurchaseCancelled {
-        // The pending order is left behind on purpose. It grants nothing on
-        // its own, and a buyer who changes their mind twice should not be the
-        // reason a basket cannot be re-quoted.
-        return const RailCancelled();
-      } on ProductNotSold catch (e) {
-        unsellable.add(e.productId);
-        if (attempt >= maxRungAttempts) {
-          // Out of attempts. The buyer must not be shown a sentence about
-          // price points: whichever of the four reasons it is — no product,
-          // no price, no localization, not reviewed — it is ours, it is
-          // invisible from here, and "this price is not available" reads as
-          // though they chose a bad number of photos.
+      // Set when a rung turns out to be unsellable: what is left gets
+      // re-quoted, above the rung that failed.
+      var requote = false;
+
+      for (final order in orders) {
+        final PurchaseDetails purchase;
+        try {
+          purchase = await IosStore.instance.buy(
+            productId: order.productId,
+            orderToken: order.orderToken,
+            quantity: order.quantity,
+          );
+        } on PurchaseCancelled {
+          // The pending orders are left behind on purpose. They grant nothing
+          // on their own, and a buyer who changes their mind twice should not
+          // be the reason a basket cannot be re-quoted.
           //
-          // The ladder should make this unreachable: generate it with
-          // `--propose --ready`, which carries only rungs whose product is
-          // live. This is the net under that, for a product withdrawn after
-          // the ladder was generated.
-          debugPrint('[PhotoRail] no sellable rung after $attempt attempts '
-              '(tried ${unsellable.join(", ")}) — the ladder is ahead of App '
-              'Store Connect; regenerate it with --propose --ready');
-          throw const StoreUnavailable(
-              'Photo purchases are briefly unavailable. Please try again in '
-              'a few minutes.');
+          // **Anything already settled is still theirs.** Backing out of the
+          // third sheet does not undo the first two, and reporting a
+          // cancellation would hide photographs somebody has paid for.
+          return granted > 0 ? RailGranted(granted) : const RailCancelled();
+        } on ProductNotSold catch (e) {
+          if (order.exact) {
+            // A price the creator chose, with no sellable product behind it.
+            // Unlike a rounded quote there is no "next rung up" to offer: the
+            // server will not move a chosen price, because charging more than
+            // the badge said for a reason of ours is not a thing to do
+            // quietly. So this stops here, and what has already settled
+            // stands.
+            debugPrint('[PhotoRail] ${e.productId} is a chosen album price '
+                'with no sellable product — fix it in App Store Connect '
+                '(scripts/asc_products.py --audit), it cannot be worked '
+                'around here');
+            if (granted > 0) return RailGranted(granted);
+            throw const StoreUnavailable(
+                'These photos cannot be bought right now. Please try again '
+                'later.');
+          }
+          unsellable.add(e.productId);
+          requote = true;
+          break;
         }
-        debugPrint('[PhotoRail] ${e.productId} is not on sale; asking for the '
-            'next rung up (attempt $attempt)');
-        continue;
+
+        granted += await _settle(
+          clientId: clientId,
+          orderToken: order.orderToken,
+          purchase: purchase,
+        );
+        // Settled, so these are no longer owed. Removed only now — after the
+        // server granted them — because a purchase that failed verification
+        // has to stay in the basket.
+        final paid = order.pictureIds.toSet();
+        remaining.removeWhere(paid.contains);
       }
 
-      final count = await _settle(
-        clientId: clientId,
-        orderToken: orderToken,
-        purchase: purchase,
-      );
-      return RailGranted(count);
+      if (!requote) break;
+
+      if (attempt >= maxRungAttempts) {
+        // Out of attempts. The buyer must not be shown a sentence about
+        // price points: whichever of the four reasons it is — no product,
+        // no price, no localization, not reviewed — it is ours, it is
+        // invisible from here, and "this price is not available" reads as
+        // though they chose a bad number of photos.
+        //
+        // The ladder should make this unreachable: generate it with
+        // `--propose --ready`, which carries only rungs whose product is
+        // live. This is the net under that, for a product withdrawn after
+        // the ladder was generated.
+        debugPrint('[PhotoRail] no sellable rung after $attempt attempts '
+            '(tried ${unsellable.join(", ")}) — the ladder is ahead of App '
+            'Store Connect; regenerate it with --propose --ready');
+        if (granted > 0) return RailGranted(granted);
+        throw const StoreUnavailable(
+            'Photo purchases are briefly unavailable. Please try again in '
+            'a few minutes.');
+      }
+      debugPrint('[PhotoRail] a rung is not on sale; asking for the next one '
+          'up (attempt $attempt)');
+      attempt++;
     }
+
+    return RailGranted(granted);
   }
+
 
   /// Verify with the server, then finish the transaction. In that order.
   Future<int> _settle({
@@ -483,6 +532,98 @@ class PhotoQuote {
           'USD',
       productId: data['productId'] as String? ?? '',
       storeKitPrice: applePrice,
+    );
+  }
+}
+
+/// One App Store purchase in a basket, as the server agreed it.
+///
+/// A basket is divided because Apple's rules divide it: one product per
+/// transaction, at most ten of it. So seven photographs at $4.99 are one
+/// order of quantity seven, and eleven are two orders — see
+/// `main/app/utils/ios_photo_price.py`, which does the dividing.
+/// The purchases the server wants made, in the order it wants them.
+///
+/// `orders` is what a current server answers with. A server that predates
+/// chosen prices answers flat — one product, one token, quantity one — and
+/// that shape is read as a single order, so an app update does not require a
+/// backend one.
+///
+/// An order with no `pictureIds` of its own takes [fallbackPictureIds], which
+/// is the whole of what is still owed. That only happens on the flat shape,
+/// where one purchase did pay for the lot — and the fallback matters more than
+/// it looks: an order naming no photographs would never let the checkout loop
+/// mark anything as paid, and the basket would be re-quoted forever.
+///
+/// A free function rather than a method, so the parsing can be tested without
+/// a rail: the App Store branch of this class cannot run under `flutter test`
+/// at all (there is no iPhone), and this is the part of it that is pure.
+@visibleForTesting
+List<IosOrder> iosOrdersOf(
+  Map<String, dynamic> intent, {
+  required List<String> fallbackPictureIds,
+}) {
+  final raw = intent['orders'];
+  if (raw is List && raw.isNotEmpty) {
+    final orders = <IosOrder>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final order = IosOrder.fromJson(
+        item.cast<String, dynamic>(),
+        fallbackPictureIds: fallbackPictureIds,
+      );
+      if (order != null) orders.add(order);
+    }
+    return orders;
+  }
+  final single =
+      IosOrder.fromJson(intent, fallbackPictureIds: fallbackPictureIds);
+  return single == null ? const [] : [single];
+}
+
+@visibleForTesting
+class IosOrder {
+  const IosOrder({
+    required this.orderToken,
+    required this.productId,
+    required this.quantity,
+    required this.pictureIds,
+    required this.exact,
+  });
+
+  final String orderToken;
+  final String productId;
+  final int quantity;
+
+  /// Which photographs this purchase pays for. The basket's bookkeeping: what
+  /// settles here is what stops being owed.
+  final List<String> pictureIds;
+
+  /// Whether the price is one the creator chose, rather than a rung the
+  /// server rounded a cedi total up to. It decides what happens when the
+  /// product turns out not to be sellable: a rounded quote can be re-asked
+  /// one rung higher, a chosen price cannot be moved at all.
+  final bool exact;
+
+  static IosOrder? fromJson(
+    Map<String, dynamic> data, {
+    required List<String> fallbackPictureIds,
+  }) {
+    final token = data['orderToken'] as String?;
+    final product = data['productId'] as String?;
+    if (token == null || token.isEmpty) return null;
+    if (product == null || product.isEmpty) return null;
+    final ids = data['pictureIds'];
+    return IosOrder(
+      orderToken: token,
+      productId: product,
+      // One on a server too old to send it, which is what every basket was
+      // before a price could be chosen.
+      quantity: (data['quantity'] as num?)?.toInt() ?? 1,
+      pictureIds: ids is List
+          ? [for (final id in ids) id.toString()]
+          : List<String>.from(fallbackPictureIds),
+      exact: data['exact'] == true,
     );
   }
 }

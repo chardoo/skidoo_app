@@ -118,11 +118,26 @@ class IosStore {
     }
   }
 
-  /// Buy [productId], tagging the purchase with [orderToken].
+  /// The most of one product Apple will sell in a single purchase.
+  ///
+  /// Apple's limit, not ours, and it is why a basket is divided into orders
+  /// rather than bought in one go. Mirrors `MAX_QUANTITY` in
+  /// main/app/services/ios_iap.py, which is what actually does the dividing.
+  static const int maxQuantity = 10;
+
+  /// Buy [quantity] of [productId], tagging the purchase with [orderToken].
   ///
   /// Completes with the transaction StoreKit produced. It is **not** proof of
   /// anything — see the note on this class — and the caller must hand it to the
   /// server before giving anybody a photograph.
+  ///
+  /// **[quantity] is how a chosen price stays exact.** An album priced at an
+  /// App Store price point costs that per photograph, so a basket of seven is
+  /// the same product bought seven times — one transaction, one payment
+  /// sheet, and a total that is the badge times seven rather than a rung
+  /// somewhere above it. The server has already divided the basket so no
+  /// order exceeds [maxQuantity]; this clamps as well rather than trusting
+  /// that across a release boundary.
   ///
   /// Throws [StoreUnavailable] when the product is not purchasable, and
   /// [PurchaseCancelled] when the buyer backs out, which is an ordinary thing
@@ -130,6 +145,7 @@ class IosStore {
   Future<PurchaseDetails> buy({
     required String productId,
     required String orderToken,
+    int quantity = 1,
   }) async {
     if (!isSupported) {
       throw const StoreUnavailable('In-app purchase is only available on iOS');
@@ -164,12 +180,23 @@ class IosStore {
     final completer = Completer<PurchaseDetails>();
     _pending[orderToken] = completer;
 
-    final param = PurchaseParam(
+    // `Sk2PurchaseParam`, not the generic one, and only because of
+    // `quantity`: the plugin reads that field off this type (and off
+    // StoreKit 1's `AppStorePurchaseParam`), and a plain `PurchaseParam`
+    // silently means one. One of seven photographs, charged a seventh of what
+    // the basket was quoted — which the server then refuses at /verify, after
+    // Apple has taken the money.
+    //
+    // StoreKit 2 is what this plugin runs by default, and the rest of this
+    // file already assumes it: `drainUnfinished` reads
+    // `SK2Transaction.unfinishedTransactions`.
+    final param = Sk2PurchaseParam(
       productDetails: response.productDetails.first,
       // Apple carries this through to the transaction, where the server reads
       // it to find out which basket was paid for. Without it a consumable
       // purchase is anonymous and cannot be matched to anything.
       applicationUserName: orderToken,
+      quantity: quantity.clamp(1, maxQuantity),
     );
 
     // `buyConsumable`, not `buyNonConsumable`: each basket is its own purchase,
