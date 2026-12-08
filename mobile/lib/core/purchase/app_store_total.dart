@@ -69,6 +69,11 @@ class AppStoreTotal extends ChangeNotifier {
     // Without this the button would quote nothing until the next tap on a
     // photo, which on the review screen is a tap nobody needs to make.
     AppConfigRepository.notifier.addListener(_onChanged);
+    // And on Apple answering. [_chosenTotal] draws the rung sum until
+    // StoreKit says what the products cost here, and a button left on that
+    // first figure is the base storefront's price shown to a buyer in another
+    // one — the badges correct themselves off this same notifier.
+    IosDisplayPrice.revision.addListener(_onPriced);
     _onChanged();
   }
 
@@ -125,29 +130,56 @@ class AppStoreTotal extends ChangeNotifier {
   /// basket of 37 photographs comes to differ from the server's figure by a
   /// cent that nobody can account for.
   ///
-  /// **With the cedi equivalent beside it** — `$2.00 (≈GHS 27.03)` — because
-  /// the dollars are exact and the cedis are the money the reader thinks in.
-  /// Everything else on the screen that has a price on it is priced in cedis;
-  /// a button that jumps to dollars alone asks somebody to do the conversion
-  /// in their head at the moment they are deciding whether to pay. The dollar
-  /// figure leads because it is what the ladder charges and what the badges
-  /// say; the local one is marked approximate because it unwinds our own
-  /// administered rate rather than Apple's, and is simply left off when there
-  /// is no rate to unwind — see [IosDisplayPrice.localEquivalent].
+  /// **Apple's figure, not the rung's.** The cents in a product's name are
+  /// its price in the storefront the ladder was built against — Ghana — and
+  /// Apple *equalises* a price point into every other storefront rather than
+  /// converting it. The product that is $0.39 in Accra is $0.49 in New York.
+  /// So this asks StoreKit what one costs here and multiplies, which is what
+  /// Apple's own sheet will do, and falls back to the rungs only until that
+  /// answer arrives. The badges ask the same question of the same module, so
+  /// the two cannot disagree — and a button quoting $0.39 over a badge
+  /// reading $0.49 is exactly what that disagreement looked like.
+  ///
+  /// **With the cedi equivalent beside it** — `$0.98 (≈GHS 13.24)` — because
+  /// the charge is in dollars and the cedis are the money the reader thinks
+  /// in. Everything else on the screen that has a price on it is priced in
+  /// cedis; a button that jumps to dollars alone asks somebody to do the
+  /// conversion in their head at the moment they are deciding whether to pay.
+  /// The charge leads because it is what Apple takes; the local one is marked
+  /// approximate because it unwinds our own administered rate rather than
+  /// Apple's, is only offered when the charge is in dollars — the one
+  /// currency that rate is about — and is left off when there is no rate to
+  /// unwind. See [IosDisplayPrice.localEquivalent].
   String? get _chosenTotal {
     if (_rail == null) return null;
     final photos = _selection.paid;
     if (photos.isEmpty) return null;
     var cents = 0;
+    final counts = <String, int>{};
+    var everyPhotoNamesItsProduct = true;
     for (final photo in photos) {
       final chosen = photo.iosPriceCents;
       if (chosen == null || chosen <= 0) return null;
       cents += chosen;
+      final product = photo.iosProductId;
+      if (product == null || product.isEmpty) {
+        everyPhotoNamesItsProduct = false;
+        continue;
+      }
+      counts[product] = (counts[product] ?? 0) + 1;
     }
-    final dollars = cents / 100;
-    final exact = '\$${dollars.toStringAsFixed(2)}';
-    final local = IosDisplayPrice.localEquivalent(dollars);
-    return local == null ? exact : '$exact (≈$local)';
+
+    final apple =
+        everyPhotoNamesItsProduct ? IosDisplayPrice.basketTotal(counts) : null;
+    final charge = apple?.display ?? '\$${(cents / 100).toStringAsFixed(2)}';
+    // The rung sum is in the ladder's currency by construction; Apple's figure
+    // is in the buyer's, and only converts when that happens to be dollars.
+    final dollars = apple == null
+        ? cents / 100
+        : (apple.currencyCode == 'USD' ? apple.amount : null);
+    final local =
+        dollars == null ? null : IosDisplayPrice.localEquivalent(dollars);
+    return local == null ? charge : '$charge (≈$local)';
   }
 
   // There is deliberately no explanatory line under the button any more.
@@ -214,6 +246,13 @@ class AppStoreTotal extends ChangeNotifier {
     });
   }
 
+  /// A price arrived from StoreKit. Nothing to re-ask the server for — only
+  /// the figure on the button has changed.
+  void _onPriced() {
+    if (_disposed) return;
+    notifyListeners();
+  }
+
   void _onChanged() {
     final rail = _rail;
     if (rail == null) return;
@@ -267,6 +306,7 @@ class AppStoreTotal extends ChangeNotifier {
     _debounce?.cancel();
     _selection.removeListener(_onChanged);
     AppConfigRepository.notifier.removeListener(_onChanged);
+    IosDisplayPrice.revision.removeListener(_onPriced);
     super.dispose();
   }
 }

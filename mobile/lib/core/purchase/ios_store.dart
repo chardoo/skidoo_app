@@ -104,13 +104,30 @@ class IosStore {
   ///
   /// An empty map off iOS, and on any failure. A sheet that cannot reach
   /// StoreKit shows the configured price rather than nothing.
-  Future<Map<String, String>> pricesFor(Set<String> productIds) async {
+  Future<Map<String, String>> pricesFor(Set<String> productIds) async =>
+      {for (final e in (await detailsFor(productIds)).entries)
+        e.key: e.value.display};
+
+  /// The same prices, with the number behind the string.
+  ///
+  /// [StorePrice.display] is what a badge shows. [StorePrice.amount] is for
+  /// the one thing a string cannot do: **several of a product**. A basket of
+  /// three is Apple's price times three, and there is no way to get that from
+  /// "GH₵ 55.00" without parsing a localised number — so the raw figure is
+  /// kept beside it.
+  Future<Map<String, StorePrice>> detailsFor(Set<String> productIds) async {
     if (!isSupported || productIds.isEmpty) return const {};
     try {
       if (!await available()) return const {};
       final response = await _iap.queryProductDetails(productIds);
       return {
-        for (final p in response.productDetails) p.id: symbolised(p.price),
+        for (final p in response.productDetails)
+          p.id: StorePrice(
+            display: symbolised(p.price),
+            amount: p.rawPrice,
+            currencyCode: p.currencyCode,
+            currencySymbol: p.currencySymbol,
+          ),
       };
     } catch (e) {
       debugPrint('[IAP] could not read prices: $e');
@@ -427,6 +444,40 @@ class IosStore {
     }
     return null;
   }
+}
+
+/// What the App Store charges for one of a product, in this buyer's
+/// storefront.
+///
+/// **Apple's price, not ours, and the difference is not a conversion.** A
+/// product is priced at a point in one base storefront — Ghana, here — and
+/// Apple *equalises* it into every other, pricing for each market rather than
+/// converting between them. The same product that is $0.39 in Accra is $0.49
+/// in New York, and neither figure is derivable from the other. So the only
+/// honest source for what somebody will be charged is StoreKit on their own
+/// device, which is what this holds.
+class StorePrice {
+  const StorePrice({
+    required this.display,
+    required this.amount,
+    required this.currencyCode,
+    required this.currencySymbol,
+  });
+
+  /// Apple's own localised string — "$0.49", "GH₵ 55.00", "€ 3,49". What a
+  /// badge shows, because it is literally the string on the payment sheet.
+  final String display;
+
+  /// The same price as a number, for multiplying by a basket's quantity.
+  final double amount;
+
+  /// The money [amount] is in. `USD` for both the US and Ghana storefronts,
+  /// which is why a cedi equivalent is still worth printing beside it.
+  final String currencyCode;
+
+  /// The symbol for the buyer's locale, or the code again when their locale
+  /// cannot name one — the state that draws "USD 1.00" rather than "$1.00".
+  final String currencySymbol;
 }
 
 /// The order token a transaction was bought with.

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
+import 'package:jperg_app/core/purchase/ios_store.dart';
 import 'package:jperg_app/features/admin/data/models/app_config.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 
@@ -57,6 +58,110 @@ void main() {
       expect(IosDisplayPrice.grossUp(50, 30, share),
           closeTo(50 / divisor, 0.0001));
     }
+  });
+
+  // ── What a basket of chosen prices costs here ─────────────────────────────
+  //
+  // The rung in a product's name is its price in the storefront the ladder was
+  // built against. Apple equalises a price point into every other storefront
+  // rather than converting it, so the same product is $0.39 in Accra and
+  // $0.49 in New York — the badge asked Apple and said 0.49 while the button
+  // added rungs and said 0.39, on the same screen, about the same photograph.
+
+  group('the basket total', () {
+    StorePrice usd(double amount) => StorePrice(
+        display: '\$${amount.toStringAsFixed(2)}',
+        amount: amount,
+        currencyCode: 'USD',
+        currencySymbol: '\$');
+
+    tearDown(() => IosDisplayPrice.primeStoreKitPrices(const {}));
+
+    test('is Apple\'s price for this storefront, times the count', () {
+      // The screenshot: an album at the $0.39 rung, which Apple sells for
+      // $0.49 in the storefront this buyer is in.
+      IosDisplayPrice.primeStoreKitPrices({'photos_v2_00039': usd(0.49)});
+      expect(IosDisplayPrice.basketTotal({'photos_v2_00039': 2})?.display,
+          '\$0.98');
+    });
+
+    test('adds up across two albums at different prices', () {
+      IosDisplayPrice.primeStoreKitPrices({
+        'photos_v2_00039': usd(0.49),
+        'photos_v2_00499': usd(4.99),
+      });
+      final total = IosDisplayPrice
+          .basketTotal({'photos_v2_00039': 2, 'photos_v2_00499': 1});
+      expect(total?.display, '\$5.97');
+      expect(total?.amount, closeTo(5.97, 0.001));
+    });
+
+    test('is nothing until Apple has answered for every product in it', () {
+      // The button falls back to the rungs meanwhile. Quoting a basket from
+      // the one price StoreKit happened to have would be a total missing a
+      // photograph somebody selected.
+      IosDisplayPrice.primeStoreKitPrices({'photos_v2_00039': usd(0.49)});
+      expect(
+          IosDisplayPrice
+              .basketTotal({'photos_v2_00039': 1, 'photos_v2_00499': 1}),
+          isNull);
+      expect(IosDisplayPrice.basketTotal(const {}), isNull);
+    });
+
+    test('is nothing for a basket spanning two currencies', () {
+      // It cannot happen — every product is priced in the buyer's own
+      // storefront — and a total that added two currencies would be a number
+      // about nothing.
+      IosDisplayPrice.primeStoreKitPrices({
+        'photos_v2_00039': usd(0.49),
+        'photos_v2_00499': const StorePrice(
+            display: '€ 4,99',
+            amount: 4.99,
+            currencyCode: 'EUR',
+            currencySymbol: '€'),
+      });
+      expect(
+          IosDisplayPrice
+              .basketTotal({'photos_v2_00039': 1, 'photos_v2_00499': 1}),
+          isNull);
+    });
+
+    test('is written the way StoreKit wrote the price it came from', () {
+      IosDisplayPrice.primeStoreKitPrices({
+        'a': const StorePrice(
+            display: 'GH₵ 55.00',
+            amount: 55,
+            currencyCode: 'GHS',
+            currencySymbol: 'GH₵'),
+      });
+      expect(IosDisplayPrice.basketTotal({'a': 2})?.display, 'GH₵ 110.00');
+    });
+
+    test('and a currency with no subunit is not given one', () {
+      // "₦9000.00" is a total in a currency that has no kobo on the sheet.
+      IosDisplayPrice.primeStoreKitPrices({
+        'a': const StorePrice(
+            display: '₦ 4,500',
+            amount: 4500,
+            currencyCode: 'NGN',
+            currencySymbol: '₦'),
+      });
+      expect(IosDisplayPrice.basketTotal({'a': 2})?.display, '₦ 9000');
+    });
+
+    test('and a locale with no symbol still lands on the dollar sign', () {
+      // "USD 1.00" is what a Ghana-set phone gets back for a dollar product:
+      // `currencySymbol` falls back to the code, exactly as the price string
+      // does. The badge and the button go through the same swap.
+      IosDisplayPrice.primeStoreKitPrices({
+        'a': const StorePrice(
+            display: '\$1.00',
+            amount: 1,
+            currencyCode: 'USD',
+            currencySymbol: 'USD'),
+      });
+      expect(IosDisplayPrice.basketTotal({'a': 2})?.display, '\$2.00');
+    });
   });
 
   // ── A chosen price, in the money the reader thinks in ─────────────────────

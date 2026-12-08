@@ -37,8 +37,8 @@ class IosDisplayPrice {
   // "₦ 4,500", "€ 3,49" — and asking it is the only way the badge agrees with
   // the payment sheet in every country without a rate anybody maintains.
 
-  /// Apple's own price string per product id, once it has answered.
-  static final Map<String, String> _storeKitPrices = {};
+  /// Apple's own price per product id, once it has answered.
+  static final Map<String, StorePrice> _storeKitPrices = {};
 
   /// Product ids already asked about, answered or not. StoreKit returning
   /// nothing is an answer: the product is missing, and asking again on every
@@ -63,12 +63,75 @@ class IosDisplayPrice {
   /// The first call for a product starts a fetch and returns the fallback;
   /// [revision] fires when the real string lands.
   static String label(int cents, String? productId) {
-    if (productId != null && productId.isNotEmpty) {
-      final known = _storeKitPrices[productId];
-      if (known != null && known.isNotEmpty) return known;
-      _ask(productId);
-    }
+    final known = priceOf(productId);
+    if (known != null) return known.display;
     return '\$${(cents / 100).toStringAsFixed(2)}';
+  }
+
+  /// Apple's price for one of [productId] in this buyer's storefront, or null
+  /// until StoreKit has said — asking it, the first time, on the way past.
+  static StorePrice? priceOf(String? productId) {
+    if (productId == null || productId.isEmpty) return null;
+    final known = _storeKitPrices[productId];
+    if (known != null) return known;
+    _ask(productId);
+    return null;
+  }
+
+  /// What a whole basket costs, in Apple's own money and words.
+  ///
+  /// `counts` is how many photographs are being bought at each product —
+  /// `{photos_v2_00039: 2}` — and the answer is Apple's price for that
+  /// product times two, which is exactly what its payment sheet will total.
+  ///
+  /// **Null unless every product in the basket has been priced by StoreKit**,
+  /// and that is the whole value of this. The rung in a product's name is the
+  /// price in the *base* storefront the ladder was built against; Apple
+  /// equalises rather than converts, so the same product is $0.39 in Accra
+  /// and $0.49 in New York. A button adding up rungs quotes a price that is
+  /// only right in one country, and the badge beside it — which asks Apple —
+  /// disagrees with it everywhere else. That is the bug this exists to close:
+  /// the two figures now come from one source.
+  ///
+  /// A mixed-currency basket is refused the same way. It cannot happen —
+  /// every product is priced in the buyer's own storefront — but a total that
+  /// added two currencies together would be a number about nothing.
+  static StoreTotal? basketTotal(Map<String, int> counts) {
+    if (counts.isEmpty) return null;
+    double amount = 0;
+    StorePrice? any;
+    for (final entry in counts.entries) {
+      final price = priceOf(entry.key);
+      if (price == null || entry.value <= 0) return null;
+      if (any != null && price.currencyCode != any.currencyCode) return null;
+      any = price;
+      amount += price.amount * entry.value;
+    }
+    if (any == null) return null;
+    return StoreTotal(amount: amount, currencyCode: any.currencyCode,
+        display: _formatted(amount, any));
+  }
+
+  /// `$0.98` — [amount] written the way [one] was written.
+  ///
+  /// Apple formats one product's price and never a basket's, so this is the
+  /// one place the app has to compose a price string itself. It follows the
+  /// shape StoreKit gave for the same currency rather than inventing one, and
+  /// goes through [IosStore.symbolised] so a locale that spells `USD` out
+  /// lands on `$` here exactly as it does on a badge.
+  static String _formatted(double amount, StorePrice one) {
+    // Two decimals unless Apple showed none — "₦ 4,500" is a whole number of
+    // naira, and a total reading "₦9000.00" would be a currency with a
+    // subunit it does not have.
+    final figure = amount.toStringAsFixed(
+        RegExp(r'[.,]\d{2}$').hasMatch(one.display.trim()) ? 2 : 0);
+    final symbol = one.currencySymbol;
+    if (symbol.isEmpty || symbol == one.currencyCode) {
+      return IosStore.symbolised('${one.currencyCode} $figure');
+    }
+    // And Apple's own spacing: "GH₵ 55.00" is spaced, "$0.49" is not.
+    final gap = one.display.trim().startsWith('$symbol ') ? ' ' : '';
+    return IosStore.symbolised('$symbol$gap$figure');
   }
 
   /// `GHS 27.03` — what [dollars] is worth in the money the photographs are
@@ -96,15 +159,29 @@ class IosDisplayPrice {
     return '$code ${(dollars / rate).toStringAsFixed(2)}';
   }
 
+  /// Stand in for StoreKit. **Tests only** — there is no iPhone under
+  /// `flutter test`, so without this the arithmetic over Apple's prices is
+  /// the one part of a chosen-price basket that nothing checks, and it is the
+  /// part that is money.
+  @visibleForTesting
+  static void primeStoreKitPrices(Map<String, StorePrice> prices) {
+    _storeKitPrices
+      ..clear()
+      ..addAll(prices);
+    _asked
+      ..clear()
+      ..addAll(prices.keys);
+  }
+
   static void _ask(String productId) {
     // Off an iPhone there is no StoreKit to ask and the dollar figure is all
     // there is. `appStoreHere` rather than the platform alone: with photo IAP
     // switched off, nothing here is what anybody is charged.
     if (!PhotoPaymentRail.appStoreHere) return;
     if (!_asked.add(productId)) return;
-    IosStore.instance.pricesFor({productId}).then((prices) {
+    IosStore.instance.detailsFor({productId}).then((prices) {
       final price = prices[productId];
-      if (price == null || price.isEmpty) {
+      if (price == null || price.display.isEmpty) {
         // A chosen price whose product is missing, unpriced, unlocalised or
         // unreviewed — StoreKit reports all four the same way. The badge
         // keeps the dollar figure, which is still the amount the server will
@@ -270,4 +347,22 @@ class IosDisplayPrice {
     if (share <= 0) return price;
     return price / (1 - share);
   }
+}
+
+/// What a basket costs in the buyer's own storefront, as Apple prices it.
+///
+/// Both halves are needed by the button: [display] is what it says, and
+/// [amount] with [currencyCode] is what the cedi equivalent beside it is
+/// worked out from — which can only be done when the charge is in dollars,
+/// since that is the only rate the platform administers.
+class StoreTotal {
+  const StoreTotal({
+    required this.amount,
+    required this.currencyCode,
+    required this.display,
+  });
+
+  final double amount;
+  final String currencyCode;
+  final String display;
 }
