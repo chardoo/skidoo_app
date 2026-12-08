@@ -74,7 +74,14 @@ class PhotoPriceBadge extends StatelessWidget {
     int? iosPriceCents,
     String? iosProductId,
   }) {
-    if (iosPriceCents != null &&
+    // A free photo is free on every rail, and the album's App Store price is
+    // not its price. `Picture.price` is what makes a photo for sale at all —
+    // the server refuses an unpriced one at checkout and says to use the free
+    // endpoint — so labelling it with the album's rung would quote an amount
+    // nobody can be charged. Every call site happens to gate on this already;
+    // the chokepoint should not depend on all of them continuing to.
+    if (price > 0 &&
+        iosPriceCents != null &&
         iosPriceCents > 0 &&
         PhotoPaymentRail.appStoreHere) {
       return IosDisplayPrice.label(iosPriceCents, iosProductId);
