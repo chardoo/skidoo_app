@@ -129,6 +129,15 @@ class PhotoSelection extends ChangeNotifier {
 
   double get total => paid.fold(0.0, (sum, p) => sum + p.price);
 
+  /// What [total] is a number of.
+  ///
+  /// The first priced photograph's currency, because **one basket is one
+  /// currency**: the server refuses a basket spanning two rather than totting
+  /// them up as though they were the same money, so a mixed selection has no
+  /// total to show and will not get past checkout either. Empty for an empty
+  /// basket, which reads as the platform's home currency.
+  String get currency => paid.isEmpty ? '' : paid.first.priceCurrency;
+
   /// Whether there is anything to pay for. The bar hides otherwise: an album of
   /// free photos has nothing to check out, and a CTA reading "Get 0 photos"
   /// would be a button that does nothing.

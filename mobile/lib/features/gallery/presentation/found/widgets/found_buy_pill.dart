@@ -33,6 +33,7 @@ class FoundBuyPill extends StatelessWidget {
   /// different numbers.
   static String _label(Photo photo) => PhotoPriceBadge.format(
         photo.price,
+        currency: photo.priceCurrency,
         iosPriceCents: photo.iosPriceCents,
         iosProductId: photo.iosProductId,
       );

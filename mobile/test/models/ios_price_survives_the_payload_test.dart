@@ -132,7 +132,7 @@ void main() {
       expect(
         PhotoPriceBadge.format(20,
             iosPriceCents: 499, iosProductId: 'photos_v2_00499'),
-        'GHS 20',
+        'GH₵ 20',
       );
     });
   });

@@ -14,6 +14,12 @@ import 'package:jperg_app/models/photos/Photo.dart';
 ///
 /// The App Store branch is covered by `photo_payment_rail_test.dart` (the
 /// label) and by buying a photo on a device.
+///
+/// The figures read `GH₵` rather than `GHS` because a price is now written
+/// with its currency's symbol — see core/purchase/money.dart. That is the
+/// same formatter the badges use, which is the point: a total that spells its
+/// currency differently from the badges above it is two prices as far as the
+/// person paying is concerned.
 /// Review mode throughout: it is the one where photos arrive already
 /// selected, which is the screen in the report this was built from ("7 photos
 /// selected"). Browsing starts empty and would make every total below zero.
@@ -40,7 +46,7 @@ void main() {
     final amount = AppStoreTotal(selection);
     addTearDown(amount.dispose);
 
-    expect(amount.total, 'GHS 35.00');
+    expect(amount.total, 'GH₵ 35.00');
   });
 
   test('and no quote is fetched, because the sum is already the charge', () {
@@ -54,7 +60,7 @@ void main() {
     addTearDown(amount.dispose);
 
     expect(amount.quote, isNull);
-    expect(amount.total, 'GHS 5.00');
+    expect(amount.total, 'GH₵ 5.00');
   });
 
   test('the total follows the selection', () {
@@ -62,9 +68,9 @@ void main() {
     final amount = AppStoreTotal(selection);
     addTearDown(amount.dispose);
 
-    expect(amount.total, 'GHS 15.00');
+    expect(amount.total, 'GH₵ 15.00');
     selection.toggle('a');  // "not me"
-    expect(amount.total, 'GHS 10.00');
+    expect(amount.total, 'GH₵ 10.00');
   });
 
   test('free photos are not priced into it', () {
@@ -72,7 +78,7 @@ void main() {
     final amount = AppStoreTotal(selection);
     addTearDown(amount.dispose);
 
-    expect(amount.total, 'GHS 5.00');
+    expect(amount.total, 'GH₵ 5.00');
   });
 
   test('it survives being built with no payment rail registered', () {

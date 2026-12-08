@@ -216,14 +216,14 @@ void _labelTests() {
   test('the label carries the local figure and the exact charge', () {
     // `$`, not `USD`. The code is what a ledger says; the symbol is what a
     // price tag says, and this is a price tag.
-    expect(quoteOf(basket).label, '≈GHS 50.62 (\$3.29)');
+    expect(quoteOf(basket).label, '≈GH₵ 50.62 (\$3.29)');
   });
 
   test("Apple's own price string wins when StoreKit gives one", () {
     // It is literally the string on the sheet — right symbol, right grouping,
     // the buyer's storefront rather than ours. A button carrying it cannot
     // disagree with the sheet.
-    expect(quoteOf(basket, applePrice: '\$3.29').label, '≈GHS 50.62 (\$3.29)');
+    expect(quoteOf(basket, applePrice: '\$3.29').label, '≈GH₵ 50.62 (\$3.29)');
   });
 
   test('the local figure is above the creators\' prices, never below', () {

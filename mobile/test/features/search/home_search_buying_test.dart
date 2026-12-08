@@ -45,7 +45,7 @@ void main() {
     )));
     await t.pump();
 
-    expect(find.textContaining('GHS'), findsNothing,
+    expect(find.textContaining('GH₵'), findsNothing,
         reason: 'priced photos, but not a screen that sells them');
 
     await t.tap(find.byType(SearchPhotoTile).first);
@@ -68,7 +68,7 @@ void main() {
     )));
     await t.pump();
 
-    expect(find.text('GHS 13.38'), findsOneWidget);
+    expect(find.text('GH₵ 13.38'), findsOneWidget);
   });
 
   testWidgets('a photo already owned is never priced, in either grid',
@@ -88,7 +88,7 @@ void main() {
     )));
     await t.pump();
 
-    expect(find.textContaining('GHS'), findsNothing,
+    expect(find.textContaining('GH₵'), findsNothing,
         reason: 'repeating the amount on a photo they own reads as a second charge');
   });
 }

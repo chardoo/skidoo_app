@@ -77,7 +77,7 @@ void main() {
       await t.pump();
 
       expect(find.byType(FoundBuyPill), findsOneWidget);
-      expect(find.textContaining('GHS 20'), findsWidgets);
+      expect(find.textContaining('GH₵ 20'), findsWidgets);
     });
 
     testWidgets('goes the moment the purchase lands, with the viewer still up',
@@ -93,7 +93,7 @@ void main() {
       await t.pump();
 
       expect(find.byType(FoundBuyPill), findsNothing);
-      expect(find.textContaining('GHS 20'), findsNothing);
+      expect(find.textContaining('GH₵ 20'), findsNothing);
     });
 
     testWidgets('is never drawn on a photo already owned', (t) async {

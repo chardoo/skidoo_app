@@ -53,7 +53,7 @@ void main() {
       await t.pump();
 
       expect(find.byType(FoundBuyPill), findsOneWidget);
-      expect(find.textContaining('GHS 20'), findsWidgets);
+      expect(find.textContaining('GH₵ 20'), findsWidgets);
     });
 
     testWidgets('a free photo offers nothing to buy', (t) async {
@@ -68,13 +68,13 @@ void main() {
       await t.pump();
 
       // Nothing is selected until asked for — this is a browse, not a review.
-      expect(find.text('Get 1 photo – GHS 20.00'), findsNothing);
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsNothing);
 
       await t.tap(find.byType(FoundBuyPill));
       await t.pump();
 
       expect(find.text('1 photo selected'), findsOneWidget);
-      expect(find.text('Get 1 photo – GHS 20.00'), findsOneWidget,
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsOneWidget,
           reason: 'the price to pay, there and then, with no basket in between');
     });
 
@@ -93,7 +93,7 @@ void main() {
       await t.pump();
 
       expect(find.text('2 photos selected'), findsOneWidget);
-      expect(find.text('Get 2 photos – GHS 40.00'), findsOneWidget);
+      expect(find.text('Get 2 photos – GH₵ 40.00'), findsOneWidget);
     });
 
     testWidgets('Clear empties it', (t) async {

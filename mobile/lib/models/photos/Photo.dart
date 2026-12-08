@@ -21,6 +21,20 @@ class Photo {
   final String userId;
   final double price;
 
+  /// What kind of number [price] is — the creator's own currency, as the
+  /// server stamped it on this photograph when it was uploaded.
+  ///
+  /// **Never assumed, and that is the whole point.** Every price in this app
+  /// was drawn as `GHS`, which was true while the platform was one country
+  /// and became a lie the moment a creator priced in dollars: a $10
+  /// photograph read as GHS 10, about a fourteenth of it, on a badge nobody
+  /// could tell was wrong. Changing where a creator is paid does not
+  /// re-denominate photographs already uploaded, so this belongs to the photo
+  /// and not to the account. Draw it through `PhotoPriceBadge`, never by
+  /// hand. Empty for a server too old to say, which reads as the platform's
+  /// home currency.
+  final String priceCurrency;
+
   /// What this costs on an iPhone, in US cents, when its album has been given
   /// an App Store price — and null when it has not.
   ///
@@ -152,6 +166,7 @@ class Photo {
   Photo(this.id, this.eventName, this.imageId, this.url, this.userId,
       this.price, this.eventDate, this.identification, this.isPublic,
       {this.eventId = '',
+      this.priceCurrency = '',
       this.iosPriceCents,
       this.iosProductId,
       this.likeCount = 0,
@@ -245,6 +260,9 @@ class Photo {
       eventId: _pick([event], ['id']).isNotEmpty
           ? _pick([event], ['id'])
           : _pick([picture, json], ['eventId']),
+      priceCurrency: (picture['priceCurrency'] ?? json['priceCurrency'])
+              ?.toString() ??
+          '',
       iosPriceCents: (picture['iosPriceCents'] as num?)?.toInt(),
       iosProductId: picture['iosProductId']?.toString(),
       likeCount: (picture['likeCount'] as num?)?.toInt() ?? 0,
@@ -292,6 +310,7 @@ class Photo {
       json["identification"],
       json['public'] ?? false,
       eventId: json["event"]["id"]?.toString() ?? '',
+      priceCurrency: json['priceCurrency']?.toString() ?? '',
       iosPriceCents: (json['iosPriceCents'] as num?)?.toInt(),
       iosProductId: json['iosProductId']?.toString(),
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
@@ -328,6 +347,7 @@ class Photo {
         "url": url,
         "userId": userId,
         "price": price,
+        "priceCurrency": priceCurrency,
         "iosPriceCents": iosPriceCents,
         "iosProductId": iosProductId,
         "eventDate": eventDate,

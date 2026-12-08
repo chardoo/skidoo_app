@@ -250,6 +250,7 @@ class _FoundPhotoFilmstripState extends State<FoundPhotoFilmstrip> {
                   bottom: 3.h,
                   child: PhotoPriceBadge(
                       price: photo.price,
+                      currency: photo.priceCurrency,
                       photoId: photo.id,
                       iosPriceCents: photo.iosPriceCents,
                       iosProductId: photo.iosProductId,

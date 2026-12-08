@@ -7,6 +7,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
 import 'package:jperg_app/core/error/exceptions.dart';
 import 'package:jperg_app/core/purchase/ios_store.dart';
+import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 import 'package:jperg_app/features/cart/domain/repositories/cart_repository.dart';
 
@@ -512,11 +513,13 @@ class PhotoQuote {
     return '≈${_money(chargedLocal, priceCurrency)} ($apple)';
   }
 
-  /// Through [IosStore.symbolised] so the figure we format and the figure
-  /// Apple hands us read the same way: `$3.49`, not `USD 3.49` on the fallback
-  /// and `$3.49` the moment StoreKit answers.
+  /// Through [Money] so a figure this formats and a figure drawn on a badge
+  /// beside it read the same way, and through [IosStore.symbolised] after it
+  /// so Apple's own string lands on the same `$` as ours — the fallback said
+  /// `USD 3.49` where StoreKit says `$3.49`, on the same button, depending
+  /// only on whether a network call had come back.
   static String _money(double amount, String code) =>
-      IosStore.symbolised('$code ${amount.toStringAsFixed(2)}');
+      IosStore.symbolised(Money.format(amount, code));
 
   factory PhotoQuote.fromJson(Map<String, dynamic> data, {String? applePrice}) {
     double number(String key) => (data[key] as num?)?.toDouble() ?? 0;

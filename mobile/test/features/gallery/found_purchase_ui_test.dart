@@ -78,7 +78,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Get 3 photos – GHS 60.00'), findsOneWidget);
+      expect(find.text('Get 3 photos – GH₵ 60.00'), findsOneWidget);
     });
 
     testWidgets('never quotes for the event\'s public photos', (tester) async {
@@ -96,7 +96,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('Get 1 photo – GHS 20.00'), findsOneWidget);
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsOneWidget);
     });
 
     testWidgets('stays away when the scan matched nothing', (tester) async {
@@ -142,12 +142,12 @@ void main() {
         onCheckout: () {},
       )));
       await tester.pumpAndSettle();
-      expect(find.text('Get 2 photos – GHS 40.00'), findsOneWidget);
+      expect(find.text('Get 2 photos – GH₵ 40.00'), findsOneWidget);
 
       selection.toggle('a');
       await tester.pumpAndSettle();
 
-      expect(find.text('Get 1 photo – GHS 20.00'), findsOneWidget);
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsOneWidget);
     });
 
     testWidgets('disappears when every match is rejected', (tester) async {
@@ -178,7 +178,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('GHS 20'), findsOneWidget);
+      expect(find.text('GH₵ 20'), findsOneWidget);
     });
 
     testWidgets('shows no price on a photo already owned', (tester) async {
@@ -194,7 +194,7 @@ void main() {
 
       // Repeating the amount on a photo they have paid for reads as a second
       // charge.
-      expect(find.text('GHS 20'), findsNothing);
+      expect(find.text('GH₵ 20'), findsNothing);
     });
 
     testWidgets('labels a deselected tile "Not me" while reviewing',
@@ -215,7 +215,7 @@ void main() {
       expect(find.text('Not me'), findsOneWidget);
       // Still priced — a dimmed badge, not a missing one, or it would read as
       // free.
-      expect(find.text('GHS 20'), findsOneWidget);
+      expect(find.text('GH₵ 20'), findsOneWidget);
     });
 
     testWidgets('an unchosen tile on the browsing grid is not "Not me"',
@@ -236,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Not me'), findsNothing);
-      expect(find.text('GHS 20'), findsOneWidget);
+      expect(find.text('GH₵ 20'), findsOneWidget);
     });
 
     testWidgets('a confirmed photo is never offered "Not me"', (tester) async {
@@ -306,7 +306,7 @@ void main() {
       selection.toggle('a');
       await tester.pumpAndSettle();
 
-      expect(find.text('Get 1 photo – GHS 20.00'), findsOneWidget);
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsOneWidget);
     });
 
     testWidgets('never claims free photos are saved automatically',
@@ -328,7 +328,7 @@ void main() {
       // That line belongs to the review screen. Here the person picked what
       // they wanted, and nothing is being saved behind their back.
       expect(find.textContaining('saved automatically'), findsNothing);
-      expect(find.text('Get 1 photo – GHS 20.00'), findsOneWidget);
+      expect(find.text('Get 1 photo – GH₵ 20.00'), findsOneWidget);
     });
   });
 
@@ -395,7 +395,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.text('GHS 20'), findsOneWidget);
+      expect(find.text('GH₵ 20'), findsOneWidget);
     });
 
     testWidgets('the same photo in a grid that does not sell shows nothing',
@@ -410,7 +410,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('GHS'), findsNothing);
+      expect(find.textContaining('GH₵'), findsNothing);
     });
 
     testWidgets('shows nothing on a free photo', (tester) async {
@@ -425,7 +425,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('GHS'), findsNothing);
+      expect(find.textContaining('GH₵'), findsNothing);
     });
 
     testWidgets('shows nothing on a photo already owned', (tester) async {
@@ -439,7 +439,7 @@ void main() {
       )));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('GHS'), findsNothing);
+      expect(find.textContaining('GH₵'), findsNothing);
     });
 
     testWidgets('a priced tile toggles on tap and opens on long press',

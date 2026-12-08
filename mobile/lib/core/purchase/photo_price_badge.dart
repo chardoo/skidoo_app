@@ -5,6 +5,7 @@ import 'package:jperg_app/core/theme/app_spacing.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/theme/app_icons.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
+import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 
 /// The amount on a photo that has to be bought — "GHS 20".
@@ -21,6 +22,7 @@ class PhotoPriceBadge extends StatelessWidget {
   const PhotoPriceBadge({
     super.key,
     required this.price,
+    this.currency,
     this.photoId,
     this.iosPriceCents,
     this.iosProductId,
@@ -29,6 +31,15 @@ class PhotoPriceBadge extends StatelessWidget {
   });
 
   final double price;
+
+  /// What kind of number [price] is — the creator's own currency, off the
+  /// photograph. Empty or null reads as the platform's home currency, which
+  /// is what every photo uploaded before the server recorded one holds.
+  ///
+  /// **Pass it wherever the photo is in hand.** A badge given only the number
+  /// labels it `GH₵`, and a dollar price drawn as cedis is wrong by a factor
+  /// of fourteen rather than by a symbol.
+  final String? currency;
 
   /// Which photo this is, so the badge can show its share of a basket being
   /// checked out. Optional: a grid with no basket behind it has none.
@@ -70,6 +81,7 @@ class PhotoPriceBadge extends StatelessWidget {
   /// not be labelled as though it were.
   static String format(
     double price, {
+    String? currency,
     String? photoId,
     int? iosPriceCents,
     String? iosProductId,
@@ -87,8 +99,7 @@ class PhotoPriceBadge extends StatelessWidget {
       return IosDisplayPrice.label(iosPriceCents, iosProductId);
     }
     final shown = IosDisplayPrice.shareOf(photoId) ?? IosDisplayPrice.of(price);
-    final whole = shown.truncateToDouble() == shown;
-    return 'GHS ${whole ? shown.toStringAsFixed(0) : shown.toStringAsFixed(2)}';
+    return Money.tag(shown, currency);
   }
 
   /// The checkout form: "GHS 120.00", always two decimals.
@@ -101,8 +112,8 @@ class PhotoPriceBadge extends StatelessWidget {
   /// Adjusted on the App Store rail for the same reason as [format]. This is
   /// what the button says until the server's own quote arrives, so leaving it
   /// bare would make the figure jump upward the moment it did.
-  static String formatTotal(double amount) =>
-      'GHS ${IosDisplayPrice.of(amount).toStringAsFixed(2)}';
+  static String formatTotal(double amount, [String? currency]) =>
+      Money.format(IosDisplayPrice.of(amount), currency);
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +131,7 @@ class PhotoPriceBadge extends StatelessWidget {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
     final text = format(
       price,
+      currency: currency,
       photoId: photoId,
       iosPriceCents: iosPriceCents,
       iosProductId: iosProductId,

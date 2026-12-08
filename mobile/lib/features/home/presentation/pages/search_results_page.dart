@@ -604,6 +604,7 @@ class _SearchResultsPageState extends State<SearchResultsPage> {
                                 isPaid
                                     ? PhotoPriceBadge.format(
                                         photo.price,
+                                        currency: photo.priceCurrency,
                                         iosPriceCents: photo.iosPriceCents,
                                         iosProductId: photo.iosProductId,
                                       )

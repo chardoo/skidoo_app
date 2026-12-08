@@ -184,6 +184,7 @@ class FoundPhotoTile extends StatelessWidget {
                     bottom: selectable ? 6.h : null,
                     child: PhotoPriceBadge(
                       price: photo.price,
+                      currency: photo.priceCurrency,
                       photoId: photo.id,
                       iosPriceCents: photo.iosPriceCents,
                       iosProductId: photo.iosProductId,

@@ -119,7 +119,9 @@ class AppStoreTotal extends ChangeNotifier {
   /// dollar one, which is the figure jumping under somebody's finger as they
   /// decide whether to pay.
   String get total =>
-      _chosenTotal ?? _quote?.label ?? PhotoPriceBadge.formatTotal(_selection.total);
+      _chosenTotal ??
+      _quote?.label ??
+      PhotoPriceBadge.formatTotal(_selection.total, _selection.currency);
 
   /// The basket's cost in US dollars when every photograph in it has a chosen
   /// price, and null otherwise — including for a basket that mixes chosen
