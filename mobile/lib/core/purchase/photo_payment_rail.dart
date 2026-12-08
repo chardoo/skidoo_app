@@ -512,8 +512,11 @@ class PhotoQuote {
     return '≈${_money(chargedLocal, priceCurrency)} ($apple)';
   }
 
+  /// Through [IosStore.symbolised] so the figure we format and the figure
+  /// Apple hands us read the same way: `$3.49`, not `USD 3.49` on the fallback
+  /// and `$3.49` the moment StoreKit answers.
   static String _money(double amount, String code) =>
-      '$code ${amount.toStringAsFixed(2)}';
+      IosStore.symbolised('$code ${amount.toStringAsFixed(2)}');
 
   factory PhotoQuote.fromJson(Map<String, dynamic> data, {String? applePrice}) {
     double number(String key) => (data[key] as num?)?.toDouble() ?? 0;

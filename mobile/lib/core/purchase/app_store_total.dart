@@ -124,6 +124,16 @@ class AppStoreTotal extends ChangeNotifier {
   /// In cents throughout. This is money, and a sum of dollar doubles is how a
   /// basket of 37 photographs comes to differ from the server's figure by a
   /// cent that nobody can account for.
+  ///
+  /// **With the cedi equivalent beside it** — `$2.00 (≈GHS 27.03)` — because
+  /// the dollars are exact and the cedis are the money the reader thinks in.
+  /// Everything else on the screen that has a price on it is priced in cedis;
+  /// a button that jumps to dollars alone asks somebody to do the conversion
+  /// in their head at the moment they are deciding whether to pay. The dollar
+  /// figure leads because it is what the ladder charges and what the badges
+  /// say; the local one is marked approximate because it unwinds our own
+  /// administered rate rather than Apple's, and is simply left off when there
+  /// is no rate to unwind — see [IosDisplayPrice.localEquivalent].
   String? get _chosenTotal {
     if (_rail == null) return null;
     final photos = _selection.paid;
@@ -134,7 +144,10 @@ class AppStoreTotal extends ChangeNotifier {
       if (chosen == null || chosen <= 0) return null;
       cents += chosen;
     }
-    return '\$${(cents / 100).toStringAsFixed(2)}';
+    final dollars = cents / 100;
+    final exact = '\$${dollars.toStringAsFixed(2)}';
+    final local = IosDisplayPrice.localEquivalent(dollars);
+    return local == null ? exact : '$exact (≈$local)';
   }
 
   // There is deliberately no explanatory line under the button any more.

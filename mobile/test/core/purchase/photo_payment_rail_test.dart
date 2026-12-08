@@ -214,7 +214,9 @@ void _labelTests() {
   };
 
   test('the label carries the local figure and the exact charge', () {
-    expect(quoteOf(basket).label, '≈GHS 50.62 (USD 3.29)');
+    // `$`, not `USD`. The code is what a ledger says; the symbol is what a
+    // price tag says, and this is a price tag.
+    expect(quoteOf(basket).label, '≈GHS 50.62 (\$3.29)');
   });
 
   test("Apple's own price string wins when StoreKit gives one", () {
@@ -233,7 +235,7 @@ void _labelTests() {
   test('a dollar-priced basket is not shown the same number twice', () {
     expect(
       quoteOf({...basket, 'priceCurrency': 'USD', 'chargedLocal': 3.29}).label,
-      'USD 3.29',
+      '\$3.29',
     );
   });
 

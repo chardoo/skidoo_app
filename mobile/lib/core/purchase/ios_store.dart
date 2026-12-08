@@ -110,13 +110,42 @@ class IosStore {
       if (!await available()) return const {};
       final response = await _iap.queryProductDetails(productIds);
       return {
-        for (final p in response.productDetails) p.id: p.price,
+        for (final p in response.productDetails) p.id: symbolised(p.price),
       };
     } catch (e) {
       debugPrint('[IAP] could not read prices: $e');
       return const {};
     }
   }
+
+  /// Apple's price string with a spelled-out `USD` written as `$`.
+  ///
+  /// StoreKit formats a price in the **device's** locale, not the product's.
+  /// The ladder is in dollars, so a phone set to Ghana — which is most of
+  /// them here — gets "USD 1.00" back: Foundation spells the code out because
+  /// `$` is only unambiguous inside its own region. It is correct and it reads
+  /// like an accounting entry on an amber badge the size of a thumbnail.
+  ///
+  /// Only the dollar, and deliberately. Every other code that can come back
+  /// here is the buyer's own storefront currency, which their locale already
+  /// renders with its own symbol — and inventing symbols for currencies this
+  /// app does not price in is how a badge ends up claiming a charge in money
+  /// nobody is being asked for. Everything unrecognised is returned untouched.
+  ///
+  /// Applied here rather than at the three places that draw one of these
+  /// strings, for the usual reason: a price formatted at a call site is a
+  /// price some other call site will format differently.
+  static String symbolised(String price) {
+    final trimmed = price.trim();
+    if (!_bareDollars.hasMatch(trimmed)) return price;
+    final amount = trimmed.replaceFirst(_bareDollars, '').trim();
+    // "USD" on its own is not a price. Nothing to put a symbol in front of.
+    return amount.isEmpty ? price : '\$$amount';
+  }
+
+  /// `USD` as its own word, at either end — locales put the code on both
+  /// sides, and the space between is often a non-breaking one.
+  static final _bareDollars = RegExp(r'^USD\b|\bUSD$');
 
   /// The most of one product Apple will sell in a single purchase.
   ///

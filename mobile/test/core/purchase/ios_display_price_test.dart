@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
+import 'package:jperg_app/features/admin/data/models/app_config.dart';
+import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 
 /// What a price on a photograph reads as, once Apple is taking a cut of it.
 ///
@@ -55,6 +57,40 @@ void main() {
       expect(IosDisplayPrice.grossUp(50, 30, share),
           closeTo(50 / divisor, 0.0001));
     }
+  });
+
+  // ── A chosen price, in the money the reader thinks in ─────────────────────
+  //
+  // An album priced at an App Store point is priced in dollars, and everything
+  // else on these screens is in cedis. The Buy button shows both.
+
+  group('the local equivalent of a dollar charge', () {
+    setUp(() {
+      AppConfigRepository.current =
+          const AppConfig(iosFxRates: {'GHS': 0.074});
+    });
+    tearDown(() => AppConfigRepository.current = const AppConfig());
+
+    test('is the charge unwound at the administered rate', () {
+      // The basket from the report: two photographs at $1.00.
+      expect(IosDisplayPrice.localEquivalent(2), 'GHS 27.03');
+    });
+
+    test('is nothing at all when there is no rate for the currency', () {
+      // The state a fresh deployment is in. A made-up cedi figure under a
+      // real dollar one is worse than the dollar one alone.
+      expect(IosDisplayPrice.localEquivalent(2, 'NGN'), isNull);
+      AppConfigRepository.current = const AppConfig();
+      expect(IosDisplayPrice.localEquivalent(2), isNull);
+    });
+
+    test('is nothing when it would say the same money twice', () {
+      expect(IosDisplayPrice.localEquivalent(2, 'USD'), isNull);
+    });
+
+    test('is nothing for a basket with nothing in it', () {
+      expect(IosDisplayPrice.localEquivalent(0), isNull);
+    });
   });
 
   // ── Snapping to Apple's ladder ────────────────────────────────────────────
