@@ -116,7 +116,7 @@ class MusicTrackSheet extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: ext.greetingColor,
-                  fontFamily: AppTypography.displayFontFamily,
+                  fontFamily: AppTypography.nameFontFamily,
                   fontSize: 22.sp,
                   fontWeight: FontWeight.w700,
                 ),

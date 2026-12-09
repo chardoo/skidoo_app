@@ -60,6 +60,33 @@ class AppTypography {
   static const String displayFontFamily = 'Syne';
   static const String bodyFontFamily = 'DM Sans';
 
+  /// The face a **name** is set in — a person's, an album's, a chat's,
+  /// anything a user typed — even when it sits where a header would.
+  ///
+  /// **Syne draws no tail on its lowercase `j`.** The glyph is the same bare
+  /// stem as its `i`, over the same horizontal extent, differing only in that
+  /// it drops 200 units below the baseline. With no hook to tell them apart,
+  /// a creator called "Jay" reads as "Iay" and an album called "jperg" reads
+  /// as "iperg" — the name misspelt, in the largest type on the screen. Its
+  /// `g` ends in the same abrupt stub, which is what makes a descender look
+  /// sliced off rather than finished.
+  ///
+  /// That is fine for our own words: "Settings" and "Upload Files" have no
+  /// `j` to lose, and if they did we would have chosen different words. It is
+  /// not fine for somebody's name, which we do not get to choose and must not
+  /// misrender.
+  ///
+  /// DM Sans has a properly hooked `j` and a full-tailed `g`, so the name is
+  /// set in the body face. The header around it stays Syne — this is one
+  /// word, not a change of brand typography. picco-v2 reached the same answer
+  /// first and spells it `.wordmark`; see its index.html, which has the glyph
+  /// measurements.
+  ///
+  /// Named rather than written as [bodyFontFamily] at each site, so the
+  /// intent survives: a style saying `bodyFontFamily` in a header looks like
+  /// somebody forgot, and the next person "fixes" it back to Syne.
+  static const String nameFontFamily = bodyFontFamily;
+
   // ── The scale ───────────────────────────────────────────────────────────
   //
   // Figma: typography/12 … typography/24, aliased there as text-xs … text-2xl.

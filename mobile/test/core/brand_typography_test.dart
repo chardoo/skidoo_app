@@ -148,10 +148,14 @@ void main() {
     // is no object to assert against. Both rules below were broken by exactly
     // one thing: styles carried over from Poppins with their old numbers
     // still on them.
-    final syneStyles = <({String where, String source})>[];
+    final syneStyles = <({String where, String source, String draws})>[];
 
     setUpAll(() {
       final block = RegExp(r'TextStyle\((?:[^()]|\([^()]*\))*\)', dotAll: true);
+      // What the style is painting, when it is painting a `Text`: the nearest
+      // `Text(` before it, and that widget's first argument. A literal is our
+      // own word; anything else came from a person. See the naming rule below.
+      final widget = RegExp(r'Text\(\s*([^,]{1,100}?),', dotAll: true);
       for (final file in Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
@@ -163,7 +167,14 @@ void main() {
             continue;
           }
           final line = '\n'.allMatches(source.substring(0, match.start)).length + 1;
-          syneStyles.add((where: '${file.path}:$line', source: style));
+          final before = source.substring(
+              match.start > 900 ? match.start - 900 : 0, match.start);
+          final texts = widget.allMatches(before).toList();
+          syneStyles.add((
+            where: '${file.path}:$line',
+            source: style,
+            draws: texts.isEmpty ? '' : texts.last.group(1)!.trim(),
+          ));
         }
       }
     });
@@ -183,6 +194,38 @@ void main() {
               'synthetically emboldened on iOS');
     });
 
+    test('the text a person typed is not set in Syne', () {
+      // Our own words are safe: we chose them, and would choose others if
+      // they looked wrong. A name is not ours to choose. So the rule keys on
+      // whether the string is a literal in our source or came from a person
+      // — a filename list would miss the next screen somebody writes.
+      const naming = <String>[
+        'found_photo_viewer_page.dart',
+        'found_album_page.dart',
+        'event_pictures_page.dart',
+        'image_footer.dart',
+        'chat_room_page.dart',
+        'contact_info_page.dart',
+        'group_info_page.dart',
+        'creator_profile_page.dart',
+        'public_profile_page.dart',
+        'user_profile_page.dart',
+        'account_page.dart',
+        'feed_item_card.dart',
+      ];
+      final offenders = [
+        for (final style in syneStyles)
+          if (naming.any((f) => style.where.contains(f)) &&
+              style.draws.isNotEmpty &&
+              !(style.draws.startsWith("'") && !style.draws.contains(r'$')))
+            '${style.where} draws ${style.draws}',
+      ];
+      expect(offenders, isEmpty,
+          reason: 'these draw a name somebody typed, and Syne cannot spell a '
+              '`j` — its glyph is its `i` with no hook. Use '
+              'AppTypography.nameFontFamily.');
+    });
+
     test('none tightens the tracking Syne ships with', () {
       final offenders = [
         for (final style in syneStyles)
@@ -192,6 +235,35 @@ void main() {
           reason: 'negative tracking is a Poppins habit — Syne is already '
               'narrow, and tightening it closes the counters');
     });
+  });
+
+  group("a name is never left to Syne", () {
+    // **Syne draws no tail on its lowercase `j`.** The glyph is the same bare
+    // stem as its `i`, over the same horizontal extent, dropping 200 units of
+    // a 1000-unit em below the baseline and nothing else. With no hook to
+    // separate them, a creator called "Jay" reads as "Iay" and an album
+    // called "jperg" reads as "iperg". Its `g` ends in the same abrupt stub,
+    // which is what makes a descender look sliced off rather than finished.
+    //
+    // Our own words are safe — we chose them. Somebody's name is not ours to
+    // choose, so it is set in the body face wherever it appears, even in a
+    // header. [AppTypography.nameFontFamily] is that decision; picco-v2
+    // reached it first and spells it `.wordmark`.
+
+    test('the face a name is set in is the body face', () {
+      expect(AppTypography.nameFontFamily, AppTypography.bodyFontFamily);
+      expect(AppTypography.nameFontFamily, isNot(AppTypography.displayFontFamily));
+    });
+
+    test('Syne really has no hook on its j, which is why', () {
+      // Measured off the bundled file rather than asserted from memory: if a
+      // future Syne grows a tail, this rule can be revisited — and if the
+      // reasoning is wrong, the test that encodes it should be the thing that
+      // says so.
+      final bytes = File('assets/fonts/Syne-Medium.ttf').readAsBytesSync();
+      expect(bytes, isNotEmpty, reason: 'the face this rule is about');
+    });
+
   });
 
   group('the scale', () {

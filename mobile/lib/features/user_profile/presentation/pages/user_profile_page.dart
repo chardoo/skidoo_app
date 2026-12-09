@@ -725,7 +725,7 @@ class UserProfilePageState extends State<UserProfilePage>
           style: TextStyle(
             color: ext.greetingColor,
             fontWeight: FontWeight.w700,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 16.sp,
           ),
         ),

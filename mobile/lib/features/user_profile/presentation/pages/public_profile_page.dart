@@ -156,7 +156,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
           style: TextStyle(
             color: ext.greetingColor,
             fontWeight: FontWeight.w700,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 16.sp,
           ),
         ),
@@ -256,7 +256,7 @@ class _Identity extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: ext.greetingColor,
-                  fontFamily: AppTypography.displayFontFamily,
+                  fontFamily: AppTypography.nameFontFamily,
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
                 ),

@@ -956,7 +956,7 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
                             style: TextStyle(
                               color: ext.greetingColor,
                               fontWeight: FontWeight.bold,
-                              fontFamily: AppTypography.displayFontFamily,
+                              fontFamily: AppTypography.nameFontFamily,
                               fontSize: 16.sp,
                             ),
                             maxLines: 1,
@@ -1459,7 +1459,7 @@ class _UserOptionsSheetState extends State<_UserOptionsSheet> {
                     _displayName,
                     style: TextStyle(
                       color: ext.greetingColor,
-                      fontFamily: AppTypography.displayFontFamily,
+                      fontFamily: AppTypography.nameFontFamily,
                       fontSize: 16.sp,
                       fontWeight: FontWeight.w500,
                     ),

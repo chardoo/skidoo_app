@@ -532,7 +532,7 @@ class _GroupHeaderState extends State<_GroupHeader> {
           room.displayName,
           style: TextStyle(
             color: ext.greetingColor,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
           ),

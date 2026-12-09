@@ -391,7 +391,7 @@ class _CampaignDetailsPageState extends State<CampaignDetailsPage> {
                     c.headline?.isNotEmpty == true ? c.headline! : c.name,
                     style: TextStyle(
                       color: ext.greetingColor,
-                      fontFamily: AppTypography.displayFontFamily,
+                      fontFamily: AppTypography.nameFontFamily,
                       fontSize: 18.sp,
                       fontWeight: FontWeight.w700,
                       height: 1.25,

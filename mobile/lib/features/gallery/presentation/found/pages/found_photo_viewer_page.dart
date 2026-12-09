@@ -416,7 +416,7 @@ class _ViewerTopBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: ext.greetingColor,
-                  fontFamily: AppTypography.displayFontFamily,
+                  fontFamily: AppTypography.nameFontFamily,
                   fontSize: 16.sp,
                   fontWeight: FontWeight.w500,
                 ),

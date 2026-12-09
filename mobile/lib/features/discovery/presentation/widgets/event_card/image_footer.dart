@@ -47,7 +47,7 @@ class _ImageFooterState extends State<ImageFooter> {
               _tagsExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
           style: TextStyle(
             color: Colors.white,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.w700,
             height: 1.15,

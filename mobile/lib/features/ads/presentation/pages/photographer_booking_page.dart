@@ -254,7 +254,7 @@ class _PhotographerBookingPageState extends State<PhotographerBookingPage> {
             request.title,
             style: TextStyle(
               color: ext.greetingColor,
-              fontFamily: AppTypography.displayFontFamily,
+              fontFamily: AppTypography.nameFontFamily,
               fontSize: 16.sp,
               fontWeight: FontWeight.w700,
             ),

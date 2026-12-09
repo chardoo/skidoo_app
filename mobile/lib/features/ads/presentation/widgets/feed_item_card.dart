@@ -812,7 +812,7 @@ class _CampaignCopy extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.white,
-                  fontFamily: AppTypography.displayFontFamily,
+                  fontFamily: AppTypography.nameFontFamily,
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1018,7 +1018,7 @@ class _RequestCopy extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.white,
-                  fontFamily: AppTypography.displayFontFamily,
+                  fontFamily: AppTypography.nameFontFamily,
                   fontSize: 18.sp,
                   fontWeight: FontWeight.w700,
                 ),

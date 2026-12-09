@@ -389,7 +389,7 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
           style: TextStyle(
             color: ext.greetingColor,
             fontWeight: FontWeight.w700,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 16.sp,
           ),
         ),
@@ -634,7 +634,7 @@ class _IdentityRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: ext.greetingColor,
-                          fontFamily: AppTypography.displayFontFamily,
+                          fontFamily: AppTypography.nameFontFamily,
                           fontSize: 16.sp,
                           fontWeight: FontWeight.w700,
                         ),

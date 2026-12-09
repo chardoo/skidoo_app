@@ -204,7 +204,7 @@ class _ContactHeader extends StatelessWidget {
           name,
           style: TextStyle(
             color: ext.greetingColor,
-            fontFamily: AppTypography.displayFontFamily,
+            fontFamily: AppTypography.nameFontFamily,
             fontSize: 18.sp,
             fontWeight: FontWeight.bold,
           ),

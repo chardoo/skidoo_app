@@ -140,7 +140,7 @@ class _EventPicturesPageState extends State<EventPicturesPage> {
               style: TextStyle(
                 color: ext.greetingColor,
                 fontWeight: FontWeight.w700,
-                fontFamily: AppTypography.displayFontFamily,
+                fontFamily: AppTypography.nameFontFamily,
                 fontSize: 16.sp,
               ),
               maxLines: 1,

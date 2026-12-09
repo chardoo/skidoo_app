@@ -144,7 +144,7 @@ class _AccountView extends StatelessWidget {
                             state.name,
                             style: TextStyle(
                               color: ext.greetingColor,
-                              fontFamily: AppTypography.displayFontFamily,
+                              fontFamily: AppTypography.nameFontFamily,
                               fontSize: 22.sp,
                               fontWeight: FontWeight.bold,
                             ),
