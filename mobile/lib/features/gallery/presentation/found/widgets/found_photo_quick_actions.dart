@@ -153,30 +153,53 @@ class _FoundPhotoQuickActionsState extends State<FoundPhotoQuickActions> {
     // download that is all of them.
     if (!offered.download) return const SizedBox.shrink();
 
+    // Pushed right until its glyph lands on the rail's.
+    //
+    // The reactions down the right edge of the photo are bare 24-point
+    // glyphs; this one is a 24-point glyph centred in a 44-point tap target.
+    // Both ends are flush with the same inset, so the padding that makes this
+    // pressable also held the arrow ten points inside the column of glyphs it
+    // reads as the bottom of. Moving the *control* right by its own dead
+    // space puts the glyph on their axis and leaves the target the size a
+    // finger needs — see [MediaRailAction.overhang], which owns the
+    // arithmetic because it owns the sizes.
+    //
+    // A translation rather than a smaller inset on the bar: the bar's padding
+    // is the photographer's name's as well, and that is correctly where it
+    // is.
+    final nudge = MediaRailAction.overhang(tapTargetSize: _tapTarget);
+
     return Padding(
       // The gap belongs to the button, so it disappears with it.
       padding: EdgeInsets.only(left: AppSpacing.sm.w),
-      child: MediaRailAction(
-        key: _downloadKey,
-        // The outlined arrow, the same glyph [MediaReaction.download]
-        // declares for every other download in the app. This was the
-        // filled one — the only solid glyph on a surface where every
-        // reaction is hollow at rest, and on a private photo it sat
-        // directly beside engagements drawn from that rail, so the two
-        // read as different kinds of control.
-        //
-        // Nothing here is ever filled, because a fill means "active" and a
-        // download has no such state: having saved a photo once is not
-        // something this button can know.
-        icon: Icons.download_outlined,
-        // No count under it — the download has no number behind it, and a
-        // hardcoded zero is worse than nothing. `semanticLabel` carries
-        // what the missing text would have said.
-        semanticLabel: 'Download photo',
-        busy: _downloading,
-        tapTargetSize: 40.r,
-        onTap: () => _require(_download),
+      child: Transform.translate(
+        offset: Offset(nudge, 0),
+        child: MediaRailAction(
+          key: _downloadKey,
+          // The outlined arrow, the same glyph [MediaReaction.download]
+          // declares for every other download in the app. This was the
+          // filled one — the only solid glyph on a surface where every
+          // reaction is hollow at rest, and on a private photo it sat
+          // directly beside engagements drawn from that rail, so the two
+          // read as different kinds of control.
+          //
+          // Nothing here is ever filled, because a fill means "active" and a
+          // download has no such state: having saved a photo once is not
+          // something this button can know.
+          icon: Icons.download_outlined,
+          // No count under it — the download has no number behind it, and a
+          // hardcoded zero is worse than nothing. `semanticLabel` carries
+          // what the missing text would have said.
+          semanticLabel: 'Download photo',
+          busy: _downloading,
+          tapTargetSize: _tapTarget,
+          onTap: () => _require(_download),
+        ),
       ),
     );
   }
+
+  /// What a finger needs. Floored to 44 inside [MediaRailAction]; named here
+  /// because the nudge above is measured from it.
+  double get _tapTarget => 40.r;
 }

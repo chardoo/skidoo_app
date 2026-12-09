@@ -85,6 +85,34 @@ class MediaRailAction extends StatefulWidget {
   /// hidden it. See [ReactionPop].
   final bool active;
 
+  /// The glyph, at the size it is actually drawn.
+  ///
+  /// Rounded here for the same reason [_MediaRailActionState._size] rounds:
+  /// an icon font rasterised at a fraction of a pixel comes out soft. One
+  /// expression, so a caller measuring this control and the control itself
+  /// cannot disagree.
+  static double glyphSize([double? iconSize]) =>
+      (iconSize ?? 24.sp).roundToDouble();
+
+  /// How far this control's edge sits outside its glyph.
+  ///
+  /// Zero without a [tapTargetSize] — the control is then exactly its glyph,
+  /// which is what a vertical rail draws. With one, the glyph is centred in a
+  /// finger-sized square and there is dead space either side of it.
+  ///
+  /// **Which matters whenever two of these are lined up and only one is
+  /// padded.** The viewer's download is a padded 44, the reactions on the
+  /// rail above it are bare 24s, and both are flush to the same right-hand
+  /// inset — so the download's *glyph* sat ten points inside the column of
+  /// glyphs it was supposed to line up with. Not enough to look like a bug,
+  /// exactly enough to look untidy. The fix is to overhang by this much; the
+  /// arithmetic belongs here, beside the sizes it is made of.
+  static double overhang({double? tapTargetSize, double? iconSize}) {
+    if (tapTargetSize == null) return 0;
+    final box = math.max(tapTargetSize, kMinTapTarget);
+    return math.max(0, (box - glyphSize(iconSize)) / 2);
+  }
+
   @override
   State<MediaRailAction> createState() => _MediaRailActionState();
 }
@@ -128,7 +156,7 @@ class _MediaRailActionState extends State<MediaRailAction>
   ///
   /// 24 rather than the 28 it was: the rail sits over somebody's photograph,
   /// and at 28 the five glyphs were the loudest thing on the screen.
-  double get _size => (widget.iconSize ?? 24.sp).roundToDouble();
+  double get _size => MediaRailAction.glyphSize(widget.iconSize);
 
   @override
   Widget build(BuildContext context) {
@@ -189,8 +217,7 @@ class _MediaRailActionState extends State<MediaRailAction>
                   width: math.max(widget.tapTargetSize!, kMinTapTarget),
                   height: math.max(widget.tapTargetSize!, kMinTapTarget),
                   child: Center(
-                      child:
-                          ReactionPop(active: widget.active, child: glyph)),
+                      child: ReactionPop(active: widget.active, child: glyph)),
                 )
               else
                 ReactionPop(active: widget.active, child: glyph),
