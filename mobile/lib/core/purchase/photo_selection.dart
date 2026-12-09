@@ -118,11 +118,27 @@ class PhotoSelection extends ChangeNotifier {
 
   Iterable<Photo> get _kept => _live.where((p) => isSelected(p.id));
 
+  /// Whether a photograph costs anything at all.
+  ///
+  /// **Two ways to be free and only one of them is `price`.** An album
+  /// priced with an App Store price point charges that on every platform,
+  /// and `price` is not consulted for it — so a frame in such an album costs
+  /// money whatever that column says, unless its creator gave it away with
+  /// [Photo.isFree]. Reading `price > 0` alone put every photo in a
+  /// rung-priced album on the free pile, and the CTA then offered to *save*
+  /// a basket somebody was meant to be buying.
+  static bool _costsMoney(Photo p) {
+    if (p.isFree) return false;
+    final rung = p.iosPriceCents;
+    if (rung != null && rung > 0) return true;
+    return p.price > 0;
+  }
+
   /// Selected photos that cost money — what the CTA buys.
-  List<Photo> get paid => _kept.where((p) => p.price > 0).toList();
+  List<Photo> get paid => _kept.where(_costsMoney).toList();
 
   /// Selected photos that cost nothing — saved alongside, without payment.
-  List<Photo> get free => _kept.where((p) => p.price <= 0).toList();
+  List<Photo> get free => _kept.where((p) => !_costsMoney(p)).toList();
 
   int get paidCount => paid.length;
   int get freeCount => free.length;

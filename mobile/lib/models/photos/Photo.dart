@@ -46,6 +46,18 @@ class Photo {
   /// see the note on that class.
   final int? iosPriceCents;
 
+  /// Given away, on every platform.
+  ///
+  /// The only per-photo pricing decision there is. An album carries one
+  /// price — the App Store price point its creator chose — charged in
+  /// dollars on an iPhone and in the creator's own money everywhere else;
+  /// this takes one photograph out of it.
+  ///
+  /// **Not `price == 0`.** That column is no longer what anything charges
+  /// for a priced album, and it already holds zero for a great many frames
+  /// nobody meant to give away. Free is something a creator chose.
+  final bool isFree;
+
   /// The App Store product that charges [iosPriceCents], as the server named
   /// it. Null together with it.
   ///
@@ -168,6 +180,7 @@ class Photo {
       {this.eventId = '',
       this.priceCurrency = '',
       this.iosPriceCents,
+      this.isFree = false,
       this.iosProductId,
       this.likeCount = 0,
       this.commentCount = 0,
@@ -264,6 +277,7 @@ class Photo {
               ?.toString() ??
           '',
       iosPriceCents: (picture['iosPriceCents'] as num?)?.toInt(),
+      isFree: (picture['isFree'] ?? json['isFree'] ?? false) as bool,
       iosProductId: picture['iosProductId']?.toString(),
       likeCount: (picture['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (picture['commentCount'] as num?)?.toInt() ?? 0,
@@ -312,6 +326,7 @@ class Photo {
       eventId: json["event"]["id"]?.toString() ?? '',
       priceCurrency: json['priceCurrency']?.toString() ?? '',
       iosPriceCents: (json['iosPriceCents'] as num?)?.toInt(),
+      isFree: (json['isFree'] ?? false) as bool,
       iosProductId: json['iosProductId']?.toString(),
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
       commentCount: (json['commentCount'] as num?)?.toInt() ?? 0,
@@ -349,6 +364,7 @@ class Photo {
         "price": price,
         "priceCurrency": priceCurrency,
         "iosPriceCents": iosPriceCents,
+        "isFree": isFree,
         "iosProductId": iosProductId,
         "eventDate": eventDate,
         "identification": identification,

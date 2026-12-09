@@ -179,9 +179,20 @@ class AppStoreTotal extends ChangeNotifier {
     final dollars = apple == null
         ? cents / 100
         : (apple.currencyCode == 'USD' ? apple.amount : null);
-    final local =
-        dollars == null ? null : IosDisplayPrice.localEquivalent(dollars);
-    return local == null ? charge : '$charge (≈$local)';
+    final local = dollars == null
+        ? null
+        : IosDisplayPrice.localEquivalent(dollars, _selection.currency);
+    // **The creator's money leads.** Every other price on the screen is in
+    // it — the badge on each photograph, the pill over the viewer — and a
+    // total that jumped to dollars asked somebody to do the conversion in
+    // their head at the one moment they are deciding whether to pay. The
+    // dollar figure is what Apple actually takes, so it stays; it just stops
+    // being the number in front.
+    //
+    // This is also the only place the two currencies appear together. A
+    // badge saying `$4.99` beside one saying `GH₵ 76.77` is two prices for
+    // one photograph, which is the confusion the single price point removed.
+    return local == null ? charge : '$local ($charge)';
   }
 
   // There is deliberately no explanatory line under the button any more.

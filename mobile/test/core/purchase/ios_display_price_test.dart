@@ -177,8 +177,19 @@ void main() {
     tearDown(() => AppConfigRepository.current = const AppConfig());
 
     test('is the charge unwound at the administered rate', () {
-      // The basket from the report: two photographs at $1.00.
-      expect(IosDisplayPrice.localEquivalent(2), 'GHS 27.03');
+      // The basket from the report: two photographs at \$1.00. Written with
+      // the symbol, because it goes through Money like every other figure —
+      // one money spelled one way wherever it appears.
+      expect(IosDisplayPrice.localEquivalent(2, 'GHS'), 'GH₵ 27.03');
+    });
+
+    test('converts into the basket\'s currency, never a default', () {
+      // **This defaulted to GHS.** A creator pricing in naira had their own
+      // total converted into cedis and labelled as such — wrong by the rate
+      // between two currencies neither they nor the buyer had chosen.
+      AppConfigRepository.current =
+          const AppConfig(iosFxRates: {'GHS': 0.074, 'NGN': 0.00065});
+      expect(IosDisplayPrice.localEquivalent(2, 'NGN'), '₦3076.92');
     });
 
     test('is nothing at all when there is no rate for the currency', () {
@@ -186,7 +197,11 @@ void main() {
       // real dollar one is worse than the dollar one alone.
       expect(IosDisplayPrice.localEquivalent(2, 'NGN'), isNull);
       AppConfigRepository.current = const AppConfig();
-      expect(IosDisplayPrice.localEquivalent(2), isNull);
+      expect(IosDisplayPrice.localEquivalent(2, 'GHS'), isNull);
+    });
+
+    test('is nothing when the basket names no currency', () {
+      expect(IosDisplayPrice.localEquivalent(2, ''), isNull);
     });
 
     test('is nothing when it would say the same money twice', () {
@@ -194,7 +209,7 @@ void main() {
     });
 
     test('is nothing for a basket with nothing in it', () {
-      expect(IosDisplayPrice.localEquivalent(0), isNull);
+      expect(IosDisplayPrice.localEquivalent(0, 'GHS'), isNull);
     });
   });
 

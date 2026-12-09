@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:jperg_app/core/purchase/ios_store.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
+import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 
 /// What a creator's price reads as on the screen in front of *this* person.
@@ -151,12 +152,22 @@ class IosDisplayPrice {
   ///
   /// The rate is dollars per unit, as `ios_fx_rates` holds it and as
   /// [snapToLadder] reads it, so this divides where that multiplies.
-  static String? localEquivalent(double dollars, [String currency = 'GHS']) {
+  /// **The currency is the basket's, never a default.** This took `'GHS'`
+  /// when the caller said nothing, so a creator pricing in naira had their
+  /// own total converted into cedis and labelled as such — a number that was
+  /// wrong by the rate between two currencies neither of them had chosen.
+  /// An empty code means nothing is known about the basket, and nothing is
+  /// what gets printed.
+  ///
+  /// Written through [Money], so the figure reads `GH₵ 27.03` exactly as it
+  /// does on every badge rather than `GHS 27.03` — one money, spelled one
+  /// way, wherever it appears.
+  static String? localEquivalent(double dollars, String currency) {
     final code = currency.trim().toUpperCase();
     if (dollars <= 0 || code.isEmpty || code == 'USD') return null;
     final rate = AppConfigRepository.current.iosFxRates[code];
     if (rate == null || rate <= 0) return null;
-    return '$code ${(dollars / rate).toStringAsFixed(2)}';
+    return Money.format(dollars / rate, code);
   }
 
   /// Stand in for StoreKit. **Tests only** — there is no iPhone under
