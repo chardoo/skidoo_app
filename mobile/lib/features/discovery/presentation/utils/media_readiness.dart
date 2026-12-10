@@ -15,6 +15,13 @@
 /// error to report — a request that hangs rather than fails, which is exactly
 /// what a captive portal or a vanished network produces.
 ///
+/// **A swipe and a slideshow are not asking the same question.** Everything
+/// above is about a reader who has just acted: they are owed a response, so
+/// the gate is generous and the ceiling guarantees it opens. The automatic
+/// slide is owed nothing — nobody asked it to move — so it waits for the next
+/// slide to genuinely *arrive*, and the ceiling does not speak for it. See
+/// [canAutoAdvance] and [MediaReadiness.hasArrived].
+///
 /// Nothing here fetches anything the feed was not already fetching.
 /// `feed_prefetch.dart` warms the neighbouring slides; this watches those same
 /// warms finish. The only thing added is knowing *when*.
@@ -57,6 +64,24 @@ bool canAdvance({
 }) =>
     currentResolved || nextResolved;
 
+/// Whether the carousel may move forward **on its own**.
+///
+/// Only when the next slide has arrived — and arrived for real, not because
+/// [kReadinessCeiling] gave up waiting. See [MediaReadiness.hasArrived].
+///
+/// Deliberately stricter than [canAdvance], which also lets the move through
+/// when the slide being *left* has loaded. That is right for a swipe: the
+/// reader asked to move, and landing on a spinner is the ordinary cost of
+/// asking. It is wrong for a slideshow, which was not asked for anything —
+/// there the same rule took a photograph somebody was looking at off the
+/// screen and replaced it with a loading state, on a timer, for no reason the
+/// reader could see.
+///
+/// So the automatic slide holds. The photo in front stays up, goes on being
+/// looked at, and the carousel moves when there is something to move to. A
+/// swipe is always still available and is never blocked by this.
+bool canAutoAdvance({required bool nextArrived}) => nextArrived;
+
 /// Tracks which media URLs have settled, for one carousel.
 ///
 /// Per-carousel and per-URL rather than global, and the URL is the one at *this
@@ -92,6 +117,14 @@ class MediaReadiness extends ChangeNotifier {
       JpergImage.precache(context, url, logicalWidth: logicalWidth);
 
   final Set<String> _resolved = <String>{};
+
+  /// Of those, the ones the ceiling let through rather than the network.
+  ///
+  /// The difference matters to exactly one caller. A swipe may land on these
+  /// — that is what the ceiling is for — but the automatic slide may not,
+  /// because "we stopped waiting" is not the same as "it is here", and only
+  /// one of those is worth taking a photograph off somebody's screen for.
+  final Set<String> _gaveUpOn = <String>{};
   final Map<String, Timer> _ceilings = <String, Timer>{};
   bool _disposed = false;
 
@@ -102,6 +135,20 @@ class MediaReadiness extends ChangeNotifier {
   /// slide that can never resolve must never be the reason a carousel stops
   /// moving.
   bool isResolved(String? url) => url == null || _resolved.contains(url);
+
+  /// Whether this slide has actually arrived.
+  ///
+  /// [isResolved] without the ceiling's benefit of the doubt: true when the
+  /// warm came back — with the image, or with an error, since a photo that
+  /// has failed is never going to arrive and holding a slideshow for it would
+  /// stop it for good — and false while a fetch is still outstanding, however
+  /// long it has been.
+  ///
+  /// A null URL counts as arrived, for the reason it counts as resolved: it
+  /// is a slide with nothing to warm, usually a video, and a slide that can
+  /// never resolve must never be the thing that stops the carousel.
+  bool hasArrived(String? url) =>
+      url == null || (_resolved.contains(url) && !_gaveUpOn.contains(url));
 
   /// Warm [url] if it is not already in flight, and note when it settles.
   ///
@@ -116,7 +163,7 @@ class MediaReadiness extends ChangeNotifier {
     // Armed before the fetch, not after: the point of it is the fetch that
     // never comes back, and a timer started in a completion handler would
     // never start for exactly that case.
-    _ceilings[url] = Timer(ceiling, () => _resolve(url));
+    _ceilings[url] = Timer(ceiling, () => _resolve(url, gaveUp: true));
 
     // Both outcomes resolve, and the error branch is handled rather than
     // merely observed. `JpergImage.precache` reports a failed load through its
@@ -134,10 +181,26 @@ class MediaReadiness extends ChangeNotifier {
   /// carousel saw arrive by some other route.
   void markResolved(String url) => _resolve(url);
 
-  void _resolve(String url) {
+  void _resolve(String url, {bool gaveUp = false}) {
     if (_disposed) return;
     _ceilings.remove(url)?.cancel();
-    if (_resolved.add(url)) notifyListeners();
+    final opened = _resolved.add(url);
+    if (gaveUp) {
+      // Only ever a note about *why* the gate opened, and only when this is
+      // what opened it: a ceiling firing after the image already landed must
+      // not retract the arrival.
+      if (opened) _gaveUpOn.add(url);
+    } else if (!_gaveUpOn.remove(url) && !opened) {
+      // Already arrived, by this same route. Nothing changed.
+      return;
+    } else {
+      // Either the first word on this URL or the real thing catching up with
+      // a ceiling that had already given up — and the second is worth
+      // announcing, because it is what releases a held slideshow.
+      notifyListeners();
+      return;
+    }
+    if (opened) notifyListeners();
   }
 
   @override

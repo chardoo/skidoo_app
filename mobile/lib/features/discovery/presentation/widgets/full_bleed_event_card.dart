@@ -259,7 +259,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
       _slideDone = true;
       return;
     }
-    if (!_mayLandOn(next)) {
+    if (!_mayAutoLandOn(next)) {
       // The clip has finished but the photo after it has not arrived. Hold,
       // and ask again — the same courtesy the slide timer pays, for the same
       // reason: moving now would land on a blank screen.
@@ -285,12 +285,14 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
       _slideDone = true;
       return;
     }
-    if (!_mayLandOn(next)) {
-      // Both this slide and the next are still blank, and moving would trade
-      // one spinner for another — the move the carousel refuses the reader.
-      // Checked again shortly rather than abandoned: the slideshow has to
-      // resume on its own once the photo lands, and MediaReadiness opens the
-      // gate within its own ceiling even if it never does.
+    if (!_mayAutoLandOn(next)) {
+      // The next photo has not arrived, so the slideshow stays where it is.
+      // Nobody asked it to move, and trading a photograph somebody is looking
+      // at for a spinner is not something to do on a timer — see
+      // [canAutoAdvance]. Asked again shortly so the slideshow resumes by
+      // itself the moment the photo lands; the poll stops re-arming as soon
+      // as the card is no longer in front, because [_wantsAutoSlide] above
+      // turns it off.
       _slideTimer = Timer(_slideRetry, _advanceSlide);
       return;
     }
@@ -304,34 +306,36 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
 
   /// How long to wait before asking again whether a held slide may move.
   ///
-  /// Short, because this is a slideshow somebody is watching stall. It cannot
-  /// loop forever: [MediaReadiness] resolves every URL it tracks within its
-  /// ceiling whatever the network does, so the gate always opens.
+  /// Short, because this is a slideshow somebody is watching stall.
+  ///
+  /// It can now wait indefinitely, which the readiness ceiling used to rule
+  /// out — and that is the point: on a connection that has died the photo in
+  /// front stays up rather than being replaced by a spinner nobody asked for.
+  /// The poll stops re-arming the moment the card is no longer in front, and
+  /// a swipe is never gated by any of this.
   static const Duration _slideRetry = Duration(milliseconds: 400);
 
-  /// Whether the carousel may move onto slide [index].
+  /// Whether the slideshow may move itself onto [index].
   ///
-  /// The same question the carousel's own physics asks, deliberately through
-  /// the same two functions — a gate the reader feels and an auto-slide that
-  /// ignores it would read as the gate being broken.
-  bool _mayLandOn(int index) {
+  /// Stricter than the gate a swipe passes — `card_photo_preview`'s
+  /// `_canAdvance`, which asks [canAdvance] — and the difference is who
+  /// asked. A swipe is a request and gets an answer; the timer is not, so it
+  /// waits until the next slide has genuinely arrived rather than until the
+  /// readiness ceiling stops waiting for it.
+  ///
+  /// This is the whole of "do not slide onto a photo that has not loaded".
+  /// The reader keeps the one in front — which goes on loading, and finishes
+  /// — and can still swipe off it whenever they like.
+  bool _mayAutoLandOn(int index) {
     final pics = widget.event.pictures;
     if (index < 0 || index >= pics.length) return true;
 
-    final width = MediaQuery.sizeOf(context).width;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    // The delivery URL, which is the key the slide was tracked under — see
-    // card_photo_preview's _trackAround. Asking with the stored original
-    // misses every entry and reports nothing as ready.
-    String? urlAt(int at) => deliveryUrlFor(
-          pics[at],
-          logicalWidth: width,
-          devicePixelRatio: dpr,
-        );
-
-    return canAdvance(
-      currentResolved: _readiness.isResolved(urlAt(_mediaIndex)),
-      nextResolved: _readiness.isResolved(urlAt(index)),
+    return canAutoAdvance(
+      nextArrived: _readiness.hasArrived(deliveryUrlFor(
+        pics[index],
+        logicalWidth: MediaQuery.sizeOf(context).width,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      )),
     );
   }
 
