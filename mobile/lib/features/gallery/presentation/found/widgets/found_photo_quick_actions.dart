@@ -126,7 +126,10 @@ class _FoundPhotoQuickActionsState extends State<FoundPhotoQuickActions> {
       : FoundPhotoActions.unrestricted(
           commentsEnabled: widget.photo.commentsEnabled,
           isPublic: widget.photo.isPublic,
-          purchased: _bought,
+          // Bought, or costing nothing. Those are the two ways the server
+          // hands the bytes over, and a button it then refuses is worse
+          // than no button. See photoIsKeepable.
+          keepable: _bought || photoCostsNothing(widget.photo),
         );
 
   @override

@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 
 import 'package:jperg_app/core/purchase/ios_store.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
-import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/features/admin/data/repositories/app_config_repository.dart';
 
 /// What a creator's price reads as on the screen in front of *this* person.
@@ -109,7 +108,9 @@ class IosDisplayPrice {
       amount += price.amount * entry.value;
     }
     if (any == null) return null;
-    return StoreTotal(amount: amount, currencyCode: any.currencyCode,
+    return StoreTotal(
+        amount: amount,
+        currencyCode: any.currencyCode,
         display: _formatted(amount, any));
   }
 
@@ -133,41 +134,6 @@ class IosDisplayPrice {
     // And Apple's own spacing: "GH₵ 55.00" is spaced, "$0.49" is not.
     final gap = one.display.trim().startsWith('$symbol ') ? ' ' : '';
     return IosStore.symbolised('$symbol$gap$figure');
-  }
-
-  /// `GHS 27.03` — what [dollars] is worth in the money the photographs are
-  /// priced in, or null when that cannot be said honestly.
-  ///
-  /// A chosen App Store price is in dollars, and on a Ghanaian storefront
-  /// Apple will bill cedis at its own rate. So a button saying only `$2.00`
-  /// asks somebody deciding whether to pay to convert in their head, and a
-  /// button saying only a cedi figure would be a number Apple never prints.
-  /// Both, with this one marked approximate by its caller: it unwinds the
-  /// platform's administered rate, which is the same rate the server quotes
-  /// `chargedLocal` from, not Apple's.
-  ///
-  /// Null rather than a guess when there is no rate configured, and null when
-  /// the two would be the same money — a dollar-priced basket read out twice
-  /// is noise.
-  ///
-  /// The rate is dollars per unit, as `ios_fx_rates` holds it and as
-  /// [snapToLadder] reads it, so this divides where that multiplies.
-  /// **The currency is the basket's, never a default.** This took `'GHS'`
-  /// when the caller said nothing, so a creator pricing in naira had their
-  /// own total converted into cedis and labelled as such — a number that was
-  /// wrong by the rate between two currencies neither of them had chosen.
-  /// An empty code means nothing is known about the basket, and nothing is
-  /// what gets printed.
-  ///
-  /// Written through [Money], so the figure reads `GH₵ 27.03` exactly as it
-  /// does on every badge rather than `GHS 27.03` — one money, spelled one
-  /// way, wherever it appears.
-  static String? localEquivalent(double dollars, String currency) {
-    final code = currency.trim().toUpperCase();
-    if (dollars <= 0 || code.isEmpty || code == 'USD') return null;
-    final rate = AppConfigRepository.current.iosFxRates[code];
-    if (rate == null || rate <= 0) return null;
-    return Money.format(dollars / rate, code);
   }
 
   /// Stand in for StoreKit. **Tests only** — there is no iPhone under

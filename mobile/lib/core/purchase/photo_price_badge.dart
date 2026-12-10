@@ -6,7 +6,6 @@ import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/theme/app_icons.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
 import 'package:jperg_app/core/purchase/money.dart';
-import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 
 /// The amount on a photo that has to be bought — "GHS 20".
 ///
@@ -73,12 +72,29 @@ class PhotoPriceBadge extends StatelessWidget {
   /// rather than its own grossed-up price — see [IosDisplayPrice.shareOf].
   /// Without it the badges on a checkout screen do not add up to the button
   /// above them, which is the thing everybody tries to do first.
-  /// A chosen App Store price short-circuits all of it — see
-  /// [IosDisplayPrice.label]. There is nothing to gross up, nothing to snap
-  /// and nothing to divide out of a basket: the creator picked the amount
-  /// Apple charges for one photograph, so the badge says that amount, in
-  /// Apple's own words for this buyer's storefront. It is not in GHS and must
-  /// not be labelled as though it were.
+  ///
+  /// ## The creator's money, on every rail
+  ///
+  /// **A photograph costs what its creator charges, and the badge says so in
+  /// their currency wherever it is drawn** — an album shot in Accra reads
+  /// `GH₵ 76.77` on an iPhone in Accra exactly as it does on the web. That is
+  /// not a conversion done here: the server resolves the album's App Store
+  /// rung into the creator's own money and sends both the amount and the
+  /// code, so this only writes down what it was told. See
+  /// `main/app/utils/photo_price.py`.
+  ///
+  /// It used to answer Apple's own localised string for a photo with a chosen
+  /// price, on the reasoning that the badge should match the payment sheet.
+  /// That put one price on the photograph and a different currency on
+  /// everything around it — the album card, the creator's own pricing screen,
+  /// the earnings that sale produces — and made the screen disagree with
+  /// itself about what the thing costs. The dollar figure Apple takes now
+  /// appears in exactly one place, the basket total, beside the local one;
+  /// see [AppStoreTotal].
+  ///
+  /// A creator already working in dollars needs none of this and gets none of
+  /// it: their currency *is* the ladder's, so there is one figure and it is
+  /// never written twice.
   static String format(
     double price, {
     String? currency,
@@ -86,18 +102,6 @@ class PhotoPriceBadge extends StatelessWidget {
     int? iosPriceCents,
     String? iosProductId,
   }) {
-    // A free photo is free on every rail, and the album's App Store price is
-    // not its price. `Picture.price` is what makes a photo for sale at all —
-    // the server refuses an unpriced one at checkout and says to use the free
-    // endpoint — so labelling it with the album's rung would quote an amount
-    // nobody can be charged. Every call site happens to gate on this already;
-    // the chokepoint should not depend on all of them continuing to.
-    if (price > 0 &&
-        iosPriceCents != null &&
-        iosPriceCents > 0 &&
-        PhotoPaymentRail.appStoreHere) {
-      return IosDisplayPrice.label(iosPriceCents, iosProductId);
-    }
     final shown = IosDisplayPrice.shareOf(photoId) ?? IosDisplayPrice.of(price);
     return Money.tag(shown, currency);
   }

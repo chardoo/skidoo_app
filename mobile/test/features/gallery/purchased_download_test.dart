@@ -49,21 +49,22 @@ class _FakeStore implements PurchasedPhotoStore {
 
 void main() {
   group('what the rule offers', () {
-    test('a bought photo gets the download off any screen', () {
+    test('a photo the viewer may keep gets the download off any screen', () {
       // The ask: Saved and Purchased both open the ordinary viewer, which
       // builds `unrestricted`.
       final offered = FoundPhotoActions.unrestricted(
         commentsEnabled: true,
-        purchased: true,
+        keepable: true,
       );
 
       expect(offered.download, isTrue);
       expect(offered.anyInBar, isTrue);
     });
 
-    test('an unbought photo still gets nothing', () {
-      // The half of the old rule worth keeping: ownership decides, not the
-      // screen. Otherwise the app hands out a photographer's work for free.
+    test('a photo that is neither bought nor free still gets nothing', () {
+      // The half of the old rule worth keeping: what the viewer may keep
+      // decides, not the screen. Otherwise the app hands out a
+      // photographer's work for free.
       const offered = FoundPhotoActions.unrestricted(commentsEnabled: true);
 
       expect(offered.download, isFalse);
@@ -74,7 +75,7 @@ void main() {
       // screens offer.
       final bought = FoundPhotoActions.unrestricted(
         commentsEnabled: true,
-        purchased: true,
+        keepable: true,
       );
 
       expect(bought.save, isTrue);

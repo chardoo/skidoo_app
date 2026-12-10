@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
 import 'package:jperg_app/core/purchase/ios_display_price.dart';
+import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/core/purchase/photo_payment_rail.dart';
 import 'package:jperg_app/core/purchase/photo_price_badge.dart';
 import 'package:jperg_app/core/purchase/photo_selection.dart';
@@ -123,39 +124,46 @@ class AppStoreTotal extends ChangeNotifier {
       _quote?.label ??
       PhotoPriceBadge.formatTotal(_selection.total, _selection.currency);
 
-  /// The basket's cost in US dollars when every photograph in it has a chosen
-  /// price, and null otherwise — including for a basket that mixes chosen
-  /// prices with albums that have none, where only the server's quote is
-  /// right.
+  /// The basket total: **the creator's money first, Apple's beside it.**
   ///
-  /// In cents throughout. This is money, and a sum of dollar doubles is how a
-  /// basket of 37 photographs comes to differ from the server's figure by a
-  /// cent that nobody can account for.
+  /// `GH₵ 153.54 ($9.98)`, and for a creator already working in dollars just
+  /// `$9.98` — one figure, never the same money written twice.
   ///
-  /// **Apple's figure, not the rung's.** The cents in a product's name are
-  /// its price in the storefront the ladder was built against — Ghana — and
-  /// Apple *equalises* a price point into every other storefront rather than
-  /// converting it. The product that is $0.39 in Accra is $0.49 in New York.
-  /// So this asks StoreKit what one costs here and multiplies, which is what
-  /// Apple's own sheet will do, and falls back to the rungs only until that
-  /// answer arrives. The badges ask the same question of the same module, so
-  /// the two cannot disagree — and a button quoting $0.39 over a badge
-  /// reading $0.49 is exactly what that disagreement looked like.
+  /// Every other price on the screen is in the creator's currency: the badge
+  /// on each photograph, the pill over the viewer, the price they set. A
+  /// total that jumped to dollars asked somebody to do a conversion in their
+  /// head at the one moment they are deciding whether to pay. So the local
+  /// figure leads, and the dollar one stays because it is what Apple actually
+  /// takes and what the payment sheet will say a moment later.
   ///
-  /// **With the cedi equivalent beside it** — `$0.98 (≈GHS 13.24)` — because
-  /// the charge is in dollars and the cedis are the money the reader thinks
-  /// in. Everything else on the screen that has a price on it is priced in
-  /// cedis; a button that jumps to dollars alone asks somebody to do the
-  /// conversion in their head at the moment they are deciding whether to pay.
-  /// The charge leads because it is what Apple takes; the local one is marked
-  /// approximate because it unwinds our own administered rate rather than
-  /// Apple's, is only offered when the charge is in dollars — the one
-  /// currency that rate is about — and is left off when there is no rate to
-  /// unwind. See [IosDisplayPrice.localEquivalent].
+  /// **This is the only place the two currencies appear together.** A badge
+  /// reading `$4.99` beside a card reading `GH₵ 76.77` is two prices for one
+  /// photograph, which is the confusion a single price point removed.
+  ///
+  /// Null off the App Store rail, where there is no second currency to
+  /// mention and the caller already has the sum, and null for a basket that
+  /// mixes chosen prices with albums that have none — there only the server's
+  /// quote is right.
+  ///
+  /// ### Where each figure comes from
+  ///
+  /// The local one is `_selection.total`: the sum of the prices the **server**
+  /// resolved into the creator's currency, not a conversion done here. The
+  /// rung is a dollar amount and turning it back into cedis at an
+  /// administered rate is arithmetic the server has already done, against the
+  /// snapshot it priced every other screen from — doing it again here is how
+  /// a total comes to differ from the badges above it by a pesewa.
+  ///
+  /// The dollar one is **Apple's price for this storefront**, times the
+  /// count, because Apple *equalises* a price point rather than converting
+  /// it: the product that is $0.39 in Accra is $0.49 in New York, and the
+  /// rung in its name is only the price where the ladder was built. It falls
+  /// back to the rung sum until StoreKit answers.
   String? get _chosenTotal {
     if (_rail == null) return null;
     final photos = _selection.paid;
     if (photos.isEmpty) return null;
+
     var cents = 0;
     final counts = <String, int>{};
     var everyPhotoNamesItsProduct = true;
@@ -171,29 +179,20 @@ class AppStoreTotal extends ChangeNotifier {
       counts[product] = (counts[product] ?? 0) + 1;
     }
 
+    final local = Money.format(_selection.total, _selection.currency);
+    // Nothing to put beside it when the creator already charges in Apple's
+    // own currency: the two figures are one figure, and printing it twice
+    // reads as two prices.
+    if (Money.currencyOf(_selection.currency) == _ladderCurrency) return local;
+
     final apple =
         everyPhotoNamesItsProduct ? IosDisplayPrice.basketTotal(counts) : null;
     final charge = apple?.display ?? '\$${(cents / 100).toStringAsFixed(2)}';
-    // The rung sum is in the ladder's currency by construction; Apple's figure
-    // is in the buyer's, and only converts when that happens to be dollars.
-    final dollars = apple == null
-        ? cents / 100
-        : (apple.currencyCode == 'USD' ? apple.amount : null);
-    final local = dollars == null
-        ? null
-        : IosDisplayPrice.localEquivalent(dollars, _selection.currency);
-    // **The creator's money leads.** Every other price on the screen is in
-    // it — the badge on each photograph, the pill over the viewer — and a
-    // total that jumped to dollars asked somebody to do the conversion in
-    // their head at the one moment they are deciding whether to pay. The
-    // dollar figure is what Apple actually takes, so it stays; it just stops
-    // being the number in front.
-    //
-    // This is also the only place the two currencies appear together. A
-    // badge saying `$4.99` beside one saying `GH₵ 76.77` is two prices for
-    // one photograph, which is the confusion the single price point removed.
-    return local == null ? charge : '$local ($charge)';
+    return '$local ($charge)';
   }
+
+  /// Apple's own currency — the one the ladder is denominated in.
+  static const _ladderCurrency = 'USD';
 
   // There is deliberately no explanatory line under the button any more.
   //

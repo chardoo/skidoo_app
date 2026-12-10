@@ -28,12 +28,20 @@ PhotoSelection selectionOf(List<Photo> photos) =>
 
 /// `isMine` because review mode only pre-selects photos recognition matched —
 /// the album's other photos are not an unanswered "is this you?".
-Photo photo(String id, {double price = 5}) => Photo.fromMap({
+Photo photo(String id, {double price = 5, String? currency}) => Photo.fromMap({
       'id': id,
       'url': 'https://cdn/$id.jpg',
       'price': price,
+      // The currency the *server* resolved this photograph's price into —
+      // its creator's own. Absent on the older fixtures below, which is the
+      // state every row written before the column existed is in.
+      if (currency != null) 'priceCurrency': currency,
       'isMine': true,
-      'event': const {'id': 'evt-1', 'eventName': 'One Sound', 'userId': 'pg-1'},
+      'event': const {
+        'id': 'evt-1',
+        'eventName': 'One Sound',
+        'userId': 'pg-1'
+      },
     });
 
 void main() {
@@ -69,7 +77,7 @@ void main() {
     addTearDown(amount.dispose);
 
     expect(amount.total, 'GH₵ 15.00');
-    selection.toggle('a');  // "not me"
+    selection.toggle('a'); // "not me"
     expect(amount.total, 'GH₵ 10.00');
   });
 
@@ -85,8 +93,52 @@ void main() {
     // A widget test builds these screens bare, and the locator is empty.
     // Reaching for a rail that is not there must not throw in a constructor
     // that runs during build.
-    expect(
-        () => AppStoreTotal(selectionOf([photo('a')])).dispose(),
+    expect(() => AppStoreTotal(selectionOf([photo('a')])).dispose(),
         returnsNormally);
+  });
+
+  // ── The creator's money leads, and Apple's follows ────────────────────────
+  //
+  // These run on the test VM, where `Platform.isIOS` is false — so the App
+  // Store branch cannot be entered here and what is pinned is the figure
+  // every *other* platform shows, which is the same one that leads on an
+  // iPhone. The bracketed dollar half is covered by
+  // `ios_display_price_test.dart`, which tests the arithmetic directly.
+
+  test('the total is the creator\'s own money, not the platform\'s', () {
+    // Two photographs from an album priced at an App Store rung, which the
+    // server resolved into the creator's currency before sending it. The app
+    // adds up what it was told rather than converting a rung itself — doing
+    // that again here is how a total comes to differ from the badges above
+    // it by a pesewa.
+    final selection = selectionOf([
+      photo('a', price: 76.77, currency: 'GHS'),
+      photo('b', price: 76.77, currency: 'GHS'),
+    ]);
+    final amount = AppStoreTotal(selection);
+    addTearDown(amount.dispose);
+
+    expect(amount.total, 'GH₵ 153.54');
+  });
+
+  test('a creator in dollars sees dollars, once', () {
+    // Their currency is the ladder's. There is nothing to convert and
+    // nothing to put in brackets beside it — the figure is written once.
+    final selection = selectionOf([
+      photo('a', price: 4.99, currency: 'USD'),
+      photo('b', price: 4.99, currency: 'USD'),
+    ]);
+    final amount = AppStoreTotal(selection);
+    addTearDown(amount.dispose);
+
+    expect(amount.total, r'$9.98');
+  });
+
+  test('a creator in naira sees naira', () {
+    final selection = selectionOf([photo('a', price: 4500, currency: 'NGN')]);
+    final amount = AppStoreTotal(selection);
+    addTearDown(amount.dispose);
+
+    expect(amount.total, '₦4500.00');
   });
 }

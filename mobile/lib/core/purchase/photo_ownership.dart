@@ -63,3 +63,32 @@ class _PurchaseAwareState extends State<PurchaseAware> {
         builder: (context, _, __) => widget.builder(context),
       );
 }
+
+/// Whether this photograph costs anything at all.
+///
+/// **Two ways to be free and only one of them is `price`.** An album priced
+/// with an App Store price point charges that on every platform, and the
+/// per-file column it replaced is left at whatever was typed before — zero,
+/// for anything uploaded since. So `price > 0` alone calls a whole priced
+/// album free. The rung has to be asked about too.
+///
+/// And a frame its creator gave away says so on its own: [Photo.isFree] is a
+/// decision somebody made, and it beats the album's price. Deliberately not
+/// "price is zero" — that column holds zero for a great many photographs
+/// nobody ever meant to hand out.
+bool photoCostsNothing(Photo photo) {
+  if (photo.isFree) return true;
+  final rung = photo.iosPriceCents;
+  if (rung != null && rung > 0) return false;
+  return photo.price <= 0;
+}
+
+/// Whether the viewer may keep the file — download it, in other words.
+///
+/// Bought it, or it costs nothing. Those are the same two ways the *server*
+/// lets the bytes out (`picture_entitlement.may_have_file`), which is the
+/// point: a button the server then refuses is worse than no button, and a
+/// file the server will hand over with no button to ask for it is a
+/// photographer giving something away that nobody can take.
+bool photoIsKeepable(Photo photo) =>
+    photoIsBought(photo) || photoCostsNothing(photo);

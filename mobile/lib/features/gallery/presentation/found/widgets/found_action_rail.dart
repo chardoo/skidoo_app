@@ -84,7 +84,9 @@ class FoundActionRail extends StatefulWidget {
           : FoundPhotoActions.unrestricted(
               commentsEnabled: photo.commentsEnabled,
               isPublic: photo.isPublic,
-              purchased: photoIsBought(photo),
+              // Bought, or costing nothing — the same two ways the server
+              // lets the bytes out. See photoIsKeepable.
+              keepable: photoIsKeepable(photo),
             );
 
   @override

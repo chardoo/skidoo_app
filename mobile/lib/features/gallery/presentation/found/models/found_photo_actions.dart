@@ -1,3 +1,4 @@
+import 'package:jperg_app/core/purchase/photo_ownership.dart';
 import 'package:jperg_app/models/photos/Photo.dart';
 
 /// Which reactions the Found viewer's rail offers for one photo.
@@ -74,18 +75,25 @@ class FoundPhotoActions {
   /// there told a paying customer to go and find the photo on another screen
   /// to get the file they had already paid for.
   ///
-  /// So [purchased] decides it, and it defaults to false: discovery, search
-  /// and a shared `/p/` link pass nothing and are unchanged.
+  /// So [keepable] decides it, and it defaults to false: a caller that passes
+  /// nothing offers no download, which is what a surface with no opinion
+  /// should do.
+  ///
+  /// **Bought is not the only way to be keepable.** It was, and that made a
+  /// photograph the creator is *giving away* the one thing on these screens
+  /// you could look at and not keep — the same contradiction Found you had
+  /// and fixed. `photoIsKeepable` is the whole rule, and it is the same two
+  /// cases the server lets the bytes out for.
   const FoundPhotoActions.unrestricted({
     required bool commentsEnabled,
     this.isPublic = true,
-    bool purchased = false,
+    bool keepable = false,
   })  : like = true,
         comment = commentsEnabled,
         commentsDisabled = !commentsEnabled,
         save = true,
         share = true,
-        download = purchased;
+        download = keepable;
 
   /// The Found-you rules, applied to [photo].
   ///
@@ -97,8 +105,11 @@ class FoundPhotoActions {
     bool purchased = false,
   }) {
     final bought = photo.isPurchased || purchased;
-    // Free needs no transaction to be the viewer's; priced does.
-    final unlocked = photo.price <= 0 || bought;
+    // Free needs no transaction to be the viewer's; priced does. Asked of
+    // [photoCostsNothing] rather than of `price`, which an album priced with
+    // an App Store price point leaves at zero — reading it here unlocked
+    // every photo in every priced album.
+    final unlocked = photoCostsNothing(photo) || bought;
     if (!unlocked) return const FoundPhotoActions.none();
 
     return FoundPhotoActions._(
