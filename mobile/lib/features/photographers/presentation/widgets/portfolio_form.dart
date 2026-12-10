@@ -4,6 +4,7 @@ import 'package:jperg_app/core/widgets/jperg_image.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:jperg_app/core/constants/photography_specialties.dart';
+import 'package:jperg_app/core/purchase/money.dart';
 import 'package:jperg_app/core/utils/image_pick.dart';
 import 'package:jperg_app/core/utils/snackbar_utils.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
@@ -69,7 +70,8 @@ class PortfolioFormData {
   /// Newly picked sample files, not yet uploaded.
   final List<XFile> newSampleFiles;
 
-  int get totalSampleCount => keptExistingSamples.length + newSampleFiles.length;
+  int get totalSampleCount =>
+      keptExistingSamples.length + newSampleFiles.length;
   bool get meetsMinimumSamples => totalSampleCount >= kMinSamplePhotos;
 }
 
@@ -122,6 +124,7 @@ class _PortfolioFormState extends State<PortfolioForm> {
       TextEditingController(text: widget.initialName);
   late final TextEditingController _bioCtrl =
       TextEditingController(text: widget.initialBio);
+
   /// The city half only. The country is picked, never typed — see
   /// [_composedLocation].
   late final TextEditingController _cityCtrl =
@@ -185,14 +188,16 @@ class _PortfolioFormState extends State<PortfolioForm> {
   }
 
   Future<void> _pickProfilePhoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (picked == null) return;
     setState(() => _newProfilePhoto = picked);
     _notify();
   }
 
   Future<void> _pickStudioImage() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final picked = await ImagePicker()
+        .pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (picked == null) return;
     setState(() => _newStudioImage = picked);
     _notify();
@@ -219,7 +224,8 @@ class _PortfolioFormState extends State<PortfolioForm> {
   }
 
   void _removeExistingSample(PhotographerSample sample) {
-    setState(() => _keptExisting = _keptExisting.where((s) => s.id != sample.id).toList());
+    setState(() =>
+        _keptExisting = _keptExisting.where((s) => s.id != sample.id).toList());
     _notify();
   }
 
@@ -307,11 +313,37 @@ class _PortfolioFormState extends State<PortfolioForm> {
             _notify();
           }),
         ),
+        SizedBox(height: AppSpacing.sm.h),
+        // What the country decides besides the board.
+        //
+        // **Nobody is asked to pick a currency.** A creator says where they
+        // are and their photographs are priced and their earnings counted in
+        // that country's money — so the one place that has to say so is here,
+        // under the control that sets it. Said out loud rather than left to
+        // be discovered on a payout: a photographer who uploads thinking in
+        // naira and is credited in cedis finds out when the money is already
+        // wrong.
+        //
+        // Dollars for a country this platform has no currency for, which is
+        // also the answer before anybody has set a country at all.
+        Text(
+          'Prices and earnings in '
+          '${Money.symbolOf(Money.forCreatorIn(_countryCode))} '
+          '${Money.forCreatorIn(_countryCode)}',
+          style: TextStyle(
+            fontSize: 12.sp,
+            color: ext.searchHintColor,
+          ),
+        ),
         SizedBox(height: AppSpacing.lg.h),
 
         _FieldLabel('Bio summary', ext: ext),
         SizedBox(height: 6.h),
-        _TextInput(controller: _bioCtrl, hint: 'Tell people about your work', ext: ext, maxLines: 4),
+        _TextInput(
+            controller: _bioCtrl,
+            hint: 'Tell people about your work',
+            ext: ext,
+            maxLines: 4),
         SizedBox(height: AppSpacing.xl.h),
         _FieldLabel('Specialties', ext: ext),
         SizedBox(height: AppSpacing.sm.h),
@@ -328,12 +360,15 @@ class _PortfolioFormState extends State<PortfolioForm> {
                 onTap: () => _toggleSpecialty(tag),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: AppSpacing.sm.h),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: 14.w, vertical: AppSpacing.sm.h),
                   decoration: BoxDecoration(
                     color: selected ? ext.accentGold : Colors.transparent,
                     borderRadius: BorderRadius.circular(AppRadius.xl.r),
                     border: Border.all(
-                      color: selected ? ext.accentGold : ext.searchHintColor.withValues(alpha: 0.5),
+                      color: selected
+                          ? ext.accentGold
+                          : ext.searchHintColor.withValues(alpha: 0.5),
                     ),
                   ),
                   child: Text(
@@ -341,7 +376,8 @@ class _PortfolioFormState extends State<PortfolioForm> {
                     style: TextStyle(
                       color: selected ? Colors.white : ext.searchHintColor,
                       fontSize: 12.sp,
-                      fontWeight: selected ? FontWeight.w500 : FontWeight.normal,
+                      fontWeight:
+                          selected ? FontWeight.w500 : FontWeight.normal,
                     ),
                   ),
                 ),
@@ -379,7 +415,8 @@ class _PortfolioFormState extends State<PortfolioForm> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(10.r),
                     border: Border.all(
-                        color: ext.accentGold.withValues(alpha: 0.5), width: 1.2),
+                        color: ext.accentGold.withValues(alpha: 0.5),
+                        width: 1.2),
                   ),
                   child: AppSvgIcon(AppIcons.add, color: ext.accentGold),
                 ),
@@ -402,7 +439,9 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-          color: ext.greetingColor, fontSize: 14.sp, fontWeight: FontWeight.w500),
+          color: ext.greetingColor,
+          fontSize: 14.sp,
+          fontWeight: FontWeight.w500),
     );
   }
 }
@@ -429,9 +468,8 @@ class _CountryInput extends StatelessWidget {
     // A stored country the list no longer offers would throw rather than
     // render, so it falls back to no selection — the same guard the profile
     // form's dropdown makes.
-    final current = value != null && kCountryOptions.containsKey(value)
-        ? value
-        : null;
+    final current =
+        value != null && kCountryOptions.containsKey(value) ? value : null;
 
     return DropdownButtonFormField<String>(
       initialValue: current,
@@ -493,7 +531,8 @@ class _TextInput extends StatelessWidget {
           hintStyle: TextStyle(color: ext.searchHintColor, fontSize: 14.sp),
           filled: true,
           fillColor: ext.searchFieldFill,
-          contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: AppSpacing.md.h),
+          contentPadding:
+              EdgeInsets.symmetric(horizontal: 14.w, vertical: AppSpacing.md.h),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.md.r),
             borderSide: BorderSide.none,
@@ -505,7 +544,8 @@ class _TextInput extends StatelessWidget {
 }
 
 class _ProfilePhotoPicker extends StatelessWidget {
-  const _ProfilePhotoPicker({required this.ext, this.localFile, this.networkUrl});
+  const _ProfilePhotoPicker(
+      {required this.ext, this.localFile, this.networkUrl});
   final AppThemeExtension ext;
   final XFile? localFile;
   final String? networkUrl;
@@ -529,7 +569,8 @@ class _ProfilePhotoPicker extends StatelessWidget {
             logicalWidth: size),
       );
     } else {
-      content = Icon(Icons.add_a_photo_outlined, color: ext.accentGold, size: 28.sp);
+      content =
+          Icon(Icons.add_a_photo_outlined, color: ext.accentGold, size: 28.sp);
     }
     return Container(
       width: size,
@@ -548,7 +589,8 @@ class _ProfilePhotoPicker extends StatelessWidget {
 }
 
 class _StudioImagePicker extends StatelessWidget {
-  const _StudioImagePicker({required this.ext, this.localFile, this.networkUrl});
+  const _StudioImagePicker(
+      {required this.ext, this.localFile, this.networkUrl});
   final AppThemeExtension ext;
   final XFile? localFile;
   final String? networkUrl;
@@ -564,7 +606,8 @@ class _StudioImagePicker extends StatelessWidget {
           imageUrl: networkUrl!, fit: BoxFit.cover, width: double.infinity);
     } else {
       content = Center(
-        child: Icon(Icons.add_photo_alternate_outlined, color: ext.accentGold, size: 28.sp),
+        child: Icon(Icons.add_photo_alternate_outlined,
+            color: ext.accentGold, size: 28.sp),
       );
     }
     return ClipRRect(
@@ -584,7 +627,8 @@ class _StudioImagePicker extends StatelessWidget {
 }
 
 class _SampleThumb extends StatelessWidget {
-  const _SampleThumb({required this.ext, required this.image, required this.onRemove});
+  const _SampleThumb(
+      {required this.ext, required this.image, required this.onRemove});
   final AppThemeExtension ext;
   final Widget image;
   final VoidCallback onRemove;
@@ -610,7 +654,8 @@ class _SampleThumb extends StatelessWidget {
                 padding: const EdgeInsets.all(2),
                 decoration: const BoxDecoration(
                     color: Colors.black54, shape: BoxShape.circle),
-                child: AppSvgIcon(AppIcons.closeMd, color: Colors.white, size: 12.sp),
+                child: AppSvgIcon(AppIcons.closeMd,
+                    color: Colors.white, size: 12.sp),
               ),
             ),
           ),

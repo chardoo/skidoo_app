@@ -127,26 +127,26 @@ class CreateBottomSheet extends StatelessWidget {
               ],
 
               // ── Option: Create Campaign (only when campaigns are on) ──────
-              if (campaignsEnabled)
-                _CreateOption(
-                  icon: Icons.rocket_launch_rounded,
-                  iconColor: ext.accentGold,
-                  iconBgColor: ext.accentGold.withValues(alpha: 0.12),
-                  title: 'Start a campaign',
-                  subtitle: 'Paid  ·  More reach  ·  5 steps',
-                  description: 'Run a targeted ad to reach the right audience.',
-                  badgeLabel: 'Boosted',
-                  badgeColor: ext.accentGold,
-                  ext: ext,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const CampaignWizardPage(),
-                      ),
-                    );
-                  },
-                ),
+              // if (campaignsEnabled)
+              //   _CreateOption(
+              //     icon: Icons.rocket_launch_rounded,
+              //     iconColor: ext.accentGold,
+              //     iconBgColor: ext.accentGold.withValues(alpha: 0.12),
+              //     title: 'Start a campaign',
+              //     subtitle: 'Paid  ·  More reach  ·  5 steps',
+              //     description: 'Run a targeted ad to reach the right audience.',
+              //     badgeLabel: 'Boosted',
+              //     badgeColor: ext.accentGold,
+              //     ext: ext,
+              //     onTap: () {
+              //       Navigator.of(context).pop();
+              //       Navigator.of(context).push(
+              //         MaterialPageRoute(
+              //           builder: (_) => const CampaignWizardPage(),
+              //         ),
+              //       );
+              //     },
+              //   ),
 
               SizedBox(height: AppSpacing.sm.h),
             ],

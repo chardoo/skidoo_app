@@ -45,6 +45,84 @@ class Money {
     'USD': (symbol: r'$', decimals: 2),
   };
 
+  /// Where a creator is, and therefore what they charge in.
+  ///
+  /// **The country is the control.** A creator is not asked to pick a
+  /// currency — they are asked where they are, on the form they already fill
+  /// in, and the currency follows. One question instead of two, and the
+  /// second one was a question most people would answer wrongly or not at
+  /// all.
+  ///
+  /// Mirrors `COUNTRY_CURRENCY` in `main/app/utils/currency.py`, which is
+  /// what actually prices the photographs; this copy only lets the form say
+  /// what will happen before it has happened. The two have to agree, and the
+  /// server is the one that is right.
+  static const Map<String, String> _countryCurrency = {
+    'GH': 'GHS',
+    'NG': 'NGN',
+    'BJ': 'XOF',
+    'BF': 'XOF',
+    'CI': 'XOF',
+    'GW': 'XOF',
+    'ML': 'XOF',
+    'NE': 'XOF',
+    'SN': 'XOF',
+    'TG': 'XOF',
+    'KE': 'KES',
+    'ZA': 'ZAR',
+    'UG': 'UGX',
+    'TZ': 'TZS',
+    'RW': 'RWF',
+    'EG': 'EGP',
+    'GB': 'GBP',
+    'US': 'USD',
+    'AT': 'EUR',
+    'BE': 'EUR',
+    'CY': 'EUR',
+    'DE': 'EUR',
+    'EE': 'EUR',
+    'ES': 'EUR',
+    'FI': 'EUR',
+    'FR': 'EUR',
+    'GR': 'EUR',
+    'HR': 'EUR',
+    'IE': 'EUR',
+    'IT': 'EUR',
+    'LT': 'EUR',
+    'LU': 'EUR',
+    'LV': 'EUR',
+    'MT': 'EUR',
+    'NL': 'EUR',
+    'PT': 'EUR',
+    'SI': 'EUR',
+    'SK': 'EUR',
+  };
+
+  /// What a creator charges in when nothing places them.
+  ///
+  /// **Dollars, and not [defaultCurrency].** The two answer different
+  /// questions: `defaultCurrency` is what a *stored price* with no currency
+  /// on it means, and that is cedis as a matter of history — every price
+  /// written before the column existed was cedis. This is what an unplaced
+  /// *person* is offered, where there is no history to be faithful to and
+  /// the App Store ladder a price comes from is itself in dollars.
+  static const String unplacedCurrency = 'USD';
+
+  /// The currency of a country, or null for one the platform cannot price in.
+  static String? forCountry(String? code) {
+    if (code == null) return null;
+    return _countryCurrency[code.trim().toUpperCase()];
+  }
+
+  /// What a creator in `countryCode` will charge in — their country's money,
+  /// or dollars when it is a country this platform has no currency for.
+  ///
+  /// Only ever the answer for somebody who has not chosen one: a creator who
+  /// set a currency on their profile keeps it, and the server is what knows
+  /// that. See `of_creator` in `main/app/utils/currency.py`.
+  static String forCreatorIn(String? countryCode) =>
+      forCountry(countryCode) ?? unplacedCurrency;
+
   /// `value` as a currency this platform prices in, or null.
   static String? normalise(String? value) {
     if (value == null) return null;
@@ -57,7 +135,8 @@ class Money {
   /// Never throws and never blanks. A photograph whose currency is unreadable
   /// still has a price to show, and showing it with no label at all is the
   /// one outcome worse than showing it under the platform's home currency.
-  static String currencyOf(String? value) => normalise(value) ?? defaultCurrency;
+  static String currencyOf(String? value) =>
+      normalise(value) ?? defaultCurrency;
 
   /// How a currency is written on a price tag. `GH₵`, `$`, `₦`.
   ///
@@ -87,9 +166,7 @@ class Money {
     // `$4.99` and `€3,49`, but `GH₵ 20` and `KSh 150`. A symbol made of
     // letters needs the gap to stop being read as part of the number; one
     // that is pure punctuation does not, and the space looks like a mistake.
-    return _hasLetters.hasMatch(symbol)
-        ? '$symbol $figure'
-        : '$symbol$figure';
+    return _hasLetters.hasMatch(symbol) ? '$symbol $figure' : '$symbol$figure';
   }
 
   static final RegExp _hasLetters = RegExp(r'[A-Za-z]');
