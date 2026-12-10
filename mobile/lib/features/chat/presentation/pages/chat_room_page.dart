@@ -229,12 +229,21 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
 
   bool _blockLoading = false;
   String _otherUserId = '';
-  // The super admin's account is never blockable — matches the 'admin' /
-  // 'superAdmin' role-string convention already used for participant-level
-  // checks elsewhere (e.g. ChatRoom.hasAdminParticipant, not AuthService's
-  // own-role check, which uses a different 'super_admin' string for a
-  // different purpose — the signed-in user's own role).
-  bool _isPeerSuperAdmin = false;
+
+  /// Whether the other side of this DM is the Picco team.
+  ///
+  /// **Not blockable and not mutable**, and the server is what enforces both
+  /// — see `chat/app/core/staff.py`. An admin writes because something needs
+  /// saying, and shutting the channel is a way of not being told while the
+  /// consequence arrives anyway. This only keeps the app from offering a
+  /// control that would come back refused.
+  ///
+  /// It was `superAdmin` alone, which protected one person and left every
+  /// other member of staff blockable; the recipient cannot tell the two
+  /// apart. `ChatParticipant.isStaff` is the one spelling now, and it is the
+  /// server's exact casing — the old lowercase `'admin'` test next door could
+  /// never match anything.
+  bool _isPeerStaff = false;
 
   @override
   void initState() {
@@ -287,11 +296,11 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
     if (peer == null) return null;
 
     _otherUserId = peer.userId;
-    final isSuperAdmin = peer.userRole == 'superAdmin';
+    final isStaff = peer.isStaff;
     if (mounted) {
-      setState(() => _isPeerSuperAdmin = isSuperAdmin);
+      setState(() => _isPeerStaff = isStaff);
     } else {
-      _isPeerSuperAdmin = isSuperAdmin;
+      _isPeerStaff = isStaff;
     }
     return _otherUserId;
   }
@@ -299,7 +308,7 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
   Future<void> _loadBlockStatus() async {
     try {
       final peerId = await _resolvePeerId(waitFor: const Duration(seconds: 8));
-      if (peerId == null || _isPeerSuperAdmin) return;
+      if (peerId == null || _isPeerStaff) return;
 
       // can-message reports both directions in one call. The blocked-users list
       // only ever says what *we* blocked, so a room the peer had closed looked
@@ -351,7 +360,7 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
         }
         return;
       }
-      if (_isPeerSuperAdmin) return;
+      if (_isPeerStaff) return;
 
       if (wasBlocked) {
         await sl<UnblockUserUseCase>().call(peerId);
@@ -669,7 +678,8 @@ class _ChatRoomViewState extends State<_ChatRoomView> {
               ? const GroupInfoPage()
               : ContactInfoPage(
                   isBlocked: _isBlockedNotifier,
-                  canBlock: !_isPeerSuperAdmin,
+                  canBlock: !_isPeerStaff,
+                  canMute: !_isPeerStaff,
                   onToggleBlock: _toggleBlock,
                 ),
         ),

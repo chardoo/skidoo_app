@@ -76,8 +76,7 @@ enum RoomType {
   /// `eventPrivate` goes with it for the same reason. The inbox counts it as a
   /// conversation because it is one; it still carries the event's generated
   /// name and reads as a room rather than a recipient.
-  bool get isShareTarget =>
-      this == RoomType.direct || this == RoomType.group;
+  bool get isShareTarget => this == RoomType.direct || this == RoomType.group;
 
   /// A comment thread rather than a conversation: opened, read, and left.
   ///
@@ -95,6 +94,17 @@ enum RoomType {
       this == RoomType.photo ||
       this == RoomType.sample;
 }
+
+/// The roles the platform's own people carry, spelled as the server spells
+/// them.
+///
+/// **Exactly as the server spells them**, which is the whole value of having
+/// this in one place: the roles are `Admin` and `superAdmin`, and the app had
+/// been testing for lowercase `'admin'` — a branch that could never match, so
+/// an Admin's room wore no badge and an Admin could be blocked. See
+/// `chat/app/core/staff.py`, which is the matching rule on the server and the
+/// one that actually enforces it.
+const Set<String> kStaffRoles = {'Admin', 'superAdmin'};
 
 class ChatParticipant {
   final String userId;
@@ -123,6 +133,13 @@ class ChatParticipant {
   /// one — creators, and members of public rooms.
   final String? invitedBy;
   final String? invitedByName;
+
+  /// Whether this participant is here as a member of the Picco team.
+  ///
+  /// What makes a conversation an admin one: there is no room *type* for it —
+  /// an admin DM is an ordinary `direct` room so it lands in the normal list
+  /// — so the participants are the only thing that says so.
+  bool get isStaff => kStaffRoles.contains(userRole);
 
   const ChatParticipant({
     required this.userId,
@@ -326,6 +343,7 @@ class ChatRoom {
   final String? imageUrl;
   final DateTime createdAt;
   final List<ChatParticipant> participants;
+
   /// Per-user E2EE bundle availability, keyed by userId.
   /// Populated by POST /chat/rooms/direct and GET /chat/rooms/{id}.
   final Map<String, bool> e2eStatus;
@@ -401,11 +419,13 @@ class ChatRoom {
     return displayName;
   }
 
-  /// True when any participant is an admin or superAdmin — used to badge
-  /// the room tile in the listing so users know this is an official room.
-  bool get hasAdminParticipant => participants.any(
-        (p) => p.userRole == 'admin' || p.userRole == 'superAdmin',
-      );
+  /// True when anybody here is a member of the Picco team — what badges the
+  /// room tile as official, and what makes it impossible to block or mute.
+  ///
+  /// The server refuses both on such a room ([kStaffRoles],
+  /// `chat/app/core/staff.py`); this is what stops the app offering a control
+  /// that would only produce an error.
+  bool get hasAdminParticipant => participants.any((p) => p.isStaff);
 
   /// The avatar for this room: the group photo, or in a DM the other person's.
   /// Null when there is none to show and the caller should fall back to an
@@ -496,6 +516,7 @@ class ChatRoom {
     int? unreadCount,
     LastMessage? lastMessage,
     PinnedMessage? pinnedMessage,
+
     /// Unpinning has to be expressible: passing null for [pinnedMessage] means
     /// "leave it alone" everywhere else in this method, so clearing needs its
     /// own flag.
@@ -555,6 +576,7 @@ class ChatRoom {
         'image_url': imageUrl,
         'created_at': createdAt.toUtc().toIso8601String(),
         'admin_only': adminOnly,
-        'participants': jsonEncode(participants.map((p) => p.toJson()).toList()),
+        'participants':
+            jsonEncode(participants.map((p) => p.toJson()).toList()),
       };
 }

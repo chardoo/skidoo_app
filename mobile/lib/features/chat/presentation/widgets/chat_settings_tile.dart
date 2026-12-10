@@ -14,12 +14,19 @@ class ChatSettingsTile extends StatelessWidget {
   const ChatSettingsTile({
     super.key,
     required this.label,
+    this.sublabel,
     this.trailing,
     this.onTap,
     this.labelColor,
   });
 
   final String label;
+
+  /// A line under the label, for a row whose control is fixed and whose
+  /// reason would otherwise be invisible — a mute switch that cannot move
+  /// needs to say why, or it reads as broken.
+  final String? sublabel;
+
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -43,12 +50,28 @@ class ChatSettingsTile extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: labelColor ?? ext.greetingColor,
-                  fontSize: 15.sp,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: labelColor ?? ext.greetingColor,
+                      fontSize: 15.sp,
+                    ),
+                  ),
+                  if (sublabel != null) ...[
+                    SizedBox(height: 2.h),
+                    Text(
+                      sublabel!,
+                      style: TextStyle(
+                        color: ext.searchHintColor,
+                        fontSize: 12.sp,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             if (trailing != null) trailing!,

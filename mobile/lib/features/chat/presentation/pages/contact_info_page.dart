@@ -24,6 +24,7 @@ class ContactInfoPage extends StatelessWidget {
     super.key,
     required this.isBlocked,
     required this.canBlock,
+    required this.canMute,
     required this.onToggleBlock,
   });
 
@@ -32,8 +33,16 @@ class ContactInfoPage extends StatelessWidget {
   /// whatever it was when the page was pushed.
   final ValueListenable<bool> isBlocked;
 
-  /// False for the super admin's account, which is never blockable.
+  /// False for the Picco team's own accounts, which can be neither blocked
+  /// nor muted.
+  ///
+  /// An admin writes because something needs saying — an account about to be
+  /// suspended, a payout held — and closing the channel is a way of not being
+  /// told while the consequence arrives anyway. The server refuses both (see
+  /// `chat/app/core/staff.py`); these two only keep the app from offering a
+  /// control that would come back as an error.
   final bool canBlock;
+  final bool canMute;
   final VoidCallback onToggleBlock;
 
   @override
@@ -99,15 +108,25 @@ class ContactInfoPage extends StatelessWidget {
                             color: ext.searchHintColor, size: 22.sp),
                         onTap: () => _openSharedMedia(context, room),
                       ),
+                      // Shown but fixed off for a conversation with the
+                      // team, rather than removed: a row that vanishes reads
+                      // as a feature this chat does not have, and somebody
+                      // then goes looking for it. Present and unmovable says
+                      // what is actually true.
                       ChatSettingsTile(
                         label: 'Mute Notifications',
+                        sublabel: canMute
+                            ? null
+                            : 'Messages from the Picco team are always delivered',
                         trailing: Switch(
-                          value: state.isMuted,
+                          value: canMute && state.isMuted,
                           activeThumbColor: Colors.white,
                           activeTrackColor: ext.accentGold,
-                          onChanged: (value) => context
-                              .read<ChatRoomBloc>()
-                              .add(ChatRoomMuteToggled(value)),
+                          onChanged: canMute
+                              ? (value) => context
+                                  .read<ChatRoomBloc>()
+                                  .add(ChatRoomMuteToggled(value))
+                              : null,
                         ),
                       ),
                       if (canBlock)
