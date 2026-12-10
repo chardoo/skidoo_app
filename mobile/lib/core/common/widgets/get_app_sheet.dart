@@ -18,16 +18,20 @@ class GetAppSheet extends StatelessWidget {
   // Keep in step with picco-v2's src/config/links.ts — the same fact written
   // in two codebases.
   //
-  // Both ids are the real ones: `com.skidoo.app` is the applicationId in
-  // android/app/build.gradle.kts, and `6784833698` is the Apple id App Store
-  // Connect issued for bundle `com.example.jperg`. Neither listing answers
-  // yet — an Apple id exists from the moment the record is created, and the
-  // page only appears once the app is approved — so both still 404 as of
-  // 2026-10-06. That is a publishing state, not a wrong link, and these need
-  // no further edit when it changes.
+  // **Both listings are live as of 2026-12-10** and both were fetched to
+  // confirm it: Play answers with the listing for `com.skidoo.app`, and
+  // Apple's lookup API returns the published record (v1.1.2, PICCO
+  // TECHNOLOGIES LTD).
+  //
+  // The `/gh/` on the Apple link is load-bearing and is not a mistake. The
+  // app is published to the Ghana storefront only, and Apple resolves a
+  // storefront-less `apps.apple.com/app/id…` against wherever the *reader*
+  // is — so the generic form this used to carry answers 404 for everybody
+  // outside Ghana. Widen Apple's availability and the prefix should go, so
+  // the link follows the reader again.
   static const _kAndroidUrl =
       'https://play.google.com/store/apps/details?id=com.skidoo.app';
-  static const _kIosUrl = 'https://apps.apple.com/app/jperg/id6784833698';
+  static const _kIosUrl = 'https://apps.apple.com/gh/app/jperg/id6784833698';
   static const _kFallbackUrl = 'https://jperg.com';
 
   static String get _storeUrl {
