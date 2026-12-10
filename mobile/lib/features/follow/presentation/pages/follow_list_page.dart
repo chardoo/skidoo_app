@@ -355,7 +355,7 @@ class _FollowTile extends StatelessWidget {
                     ),
                     if (entry.isVerified) ...[
                       const SizedBox(width: 4),
-                      const VerifiedBadge(size: 14),
+                      VerifiedBadge(size: 14, category: entry.verificationCategory),
                     ],
                   ],
                 ),

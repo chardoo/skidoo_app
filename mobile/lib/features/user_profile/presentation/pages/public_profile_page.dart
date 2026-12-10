@@ -264,7 +264,7 @@ class _Identity extends StatelessWidget {
             ),
             if (profile.verified) ...[
               SizedBox(width: 4.w),
-              const VerifiedBadge(),
+              VerifiedBadge(category: profile.verificationCategory),
             ],
           ],
         ),

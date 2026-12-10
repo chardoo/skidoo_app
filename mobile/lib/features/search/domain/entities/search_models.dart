@@ -165,6 +165,7 @@ class SearchPhotographerBrief extends Equatable {
     required this.specialty,
     required this.followerCount,
     required this.isVerified,
+    this.verificationCategory,
   });
 
   final String id;
@@ -173,6 +174,12 @@ class SearchPhotographerBrief extends Equatable {
   final String specialty;
   final int followerCount;
   final bool isVerified;
+
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
 
   factory SearchPhotographerBrief.fromJson(Map<String, dynamic> json) {
     return SearchPhotographerBrief(
@@ -183,6 +190,7 @@ class SearchPhotographerBrief extends Equatable {
       followerCount: SearchJson.intOf(json['followerCount']),
       isVerified: SearchJson.boolOf(
           json['verified_by_admin'] ?? json['verifiedByAdmin']),
+      verificationCategory: json['verification']?.toString(),
     );
   }
 
@@ -205,6 +213,7 @@ class SearchPhotographerRow extends Equatable {
     required this.specialties,
     required this.studioImageUrl,
     required this.isVerified,
+    this.verificationCategory,
     required this.followerCount,
     required this.eventCount,
     required this.isFollowedByMe,
@@ -225,6 +234,12 @@ class SearchPhotographerRow extends Equatable {
   final List<String> specialties;
   final String studioImageUrl;
   final bool isVerified;
+
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
   final int followerCount;
   final int eventCount;
 
@@ -248,6 +263,7 @@ class SearchPhotographerRow extends Equatable {
           SearchJson.str(json, ['studio_image_url', 'studioImageUrl']),
       isVerified: SearchJson.boolOf(
           json['verified_by_admin'] ?? json['verifiedByAdmin']),
+      verificationCategory: json['verification']?.toString(),
       followerCount: SearchJson.intOf(json['followerCount']),
       eventCount: SearchJson.intOf(json['eventCount']),
       isFollowedByMe: SearchJson.boolOf(json['isFollowedByMe']),
@@ -288,6 +304,7 @@ class SearchUserRow extends Equatable {
     required this.bio,
     required this.location,
     required this.isVerified,
+    this.verificationCategory,
     required this.followerCount,
     required this.isFollowedByMe,
   });
@@ -305,6 +322,12 @@ class SearchUserRow extends Equatable {
   final String bio;
   final String location;
   final bool isVerified;
+
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
   final int followerCount;
 
   /// Always false for a signed-out viewer.
@@ -320,6 +343,7 @@ class SearchUserRow extends Equatable {
       location: SearchJson.str(json, ['location']),
       isVerified: SearchJson.boolOf(
           json['verified_by_admin'] ?? json['verifiedByAdmin']),
+      verificationCategory: json['verification']?.toString(),
       followerCount: SearchJson.intOf(json['followerCount']),
       isFollowedByMe: SearchJson.boolOf(json['isFollowedByMe']),
     );

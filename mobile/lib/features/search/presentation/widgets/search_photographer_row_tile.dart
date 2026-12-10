@@ -50,7 +50,9 @@ class SearchPhotographerRowTile extends StatelessWidget {
       trailing: photographer.isVerified
           ? Padding(
               padding: EdgeInsets.only(right: AppSpacing.xs.w),
-              child: const VerifiedBadge(),
+              child: VerifiedBadge(
+                category: photographer.verificationCategory,
+              ),
             )
           : null,
       semanticLabel: '${photographer.name}, ${_subtitle()}',

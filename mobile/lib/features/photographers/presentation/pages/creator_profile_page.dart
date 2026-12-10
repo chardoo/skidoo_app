@@ -59,6 +59,7 @@ class CreatorProfile {
     this.ratingCount = 0,
     this.followerCount = 0,
     this.verified = false,
+    this.verificationCategory,
   });
 
   final String id;
@@ -77,6 +78,10 @@ class CreatorProfile {
   /// fetched; everywhere else the page asks the follow service.
   final int followerCount;
   final bool verified;
+
+  /// Which kind of verification, and so which mark goes beside the name.
+  /// Null is the plain tick — see `VerificationBadges`.
+  final String? verificationCategory;
 
   factory CreatorProfile.fromJson(String id, Map<String, dynamic> j) {
     final data = j['data'] is Map<String, dynamic>
@@ -98,6 +103,7 @@ class CreatorProfile {
       ratingCount: (data['rating_count'] as num?)?.toInt() ?? 0,
       followerCount: (data['follower_count'] as num?)?.toInt() ?? 0,
       verified: data['verified_by_admin'] as bool? ?? false,
+      verificationCategory: data['verification']?.toString(),
     );
   }
 
@@ -128,6 +134,11 @@ class CreatorProfile {
         followerCount:
             fresh.followerCount > 0 ? fresh.followerCount : followerCount,
         verified: fresh.verified || verified,
+        // The fresher answer wins, and null does not overwrite: a payload
+        // that carried no category is one that did not say, not one saying
+        // this creator has none.
+        verificationCategory:
+            fresh.verificationCategory ?? verificationCategory,
       );
 
   /// This profile with a different follower count.
@@ -148,6 +159,7 @@ class CreatorProfile {
         ratingCount: ratingCount,
         followerCount: count < 0 ? 0 : count,
         verified: verified,
+        verificationCategory: verificationCategory,
       );
 }
 
@@ -642,7 +654,10 @@ class _IdentityRow extends StatelessWidget {
                     ),
                     if (profile.verified) ...[
                       SizedBox(width: 4.w),
-                      const VerifiedBadge(size: 15),
+                      VerifiedBadge(
+                        size: 15,
+                        category: profile.verificationCategory,
+                      ),
                     ],
                   ],
                 ),

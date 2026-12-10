@@ -192,7 +192,10 @@ class SuggestedCreatorRow extends StatelessWidget {
                         ),
                         if (suggestion.isVerified) ...[
                           SizedBox(width: 4.w),
-                          const VerifiedBadge(size: 14),
+                          VerifiedBadge(
+                            size: 14,
+                            category: suggestion.verificationCategory,
+                          ),
                         ],
                       ],
                     ),

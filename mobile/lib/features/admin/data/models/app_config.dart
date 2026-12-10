@@ -1,3 +1,5 @@
+import 'package:jperg_app/core/common/widgets/verification_badges.dart';
+
 /// The tag vocabulary shipped with the build.
 ///
 /// A first-launch and offline fallback only — /config is the source of truth,
@@ -41,6 +43,7 @@ class AppConfig {
     this.iosCommissionBuyerSharePercent = 100,
     this.iosPriceRungs = const [],
     this.iosFxRates = const {},
+    this.verificationBadges = const [],
   });
 
   /// Whether ad slots appear in the home feed.
@@ -167,6 +170,13 @@ class AppConfig {
   /// it did before — under the charge, but never over it.
   final List<int> iosPriceRungs;
 
+  /// What each kind of verified creator's mark looks like.
+  ///
+  /// A creator carries only their category's slug, so this is what turns it
+  /// into a glyph and a colour. Empty until `/config` answers, which means
+  /// the plain tick for everybody — see `VerificationBadges`.
+  final List<VerificationBadge> verificationBadges;
+
   /// What one unit of a pricing currency is worth in US dollars — the rate
   /// that reaches the ladder above. `{'GHS': 0.065}` is 6.5 US cents a cedi.
   ///
@@ -241,6 +251,10 @@ class AppConfig {
         (k, v) => MapEntry(k.toString().toUpperCase(),
             (v as num).toDouble()),
       ),
+      verificationBadges: ((data['verification_badges'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((m) => VerificationBadge.fromJson(m.cast<String, dynamic>()))
+          .toList(),
     );
   }
 

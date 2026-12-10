@@ -35,6 +35,12 @@ class FollowEntry {
   /// draws the same tick beside the name that search and the profile do.
   final bool isVerified;
 
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
+
   const FollowEntry({
     required this.id,
     required this.type,
@@ -43,6 +49,7 @@ class FollowEntry {
     this.notify,
     this.followedAt,
     this.isVerified = false,
+    this.verificationCategory,
   });
 
   bool get isPhotographer => type == 'photographer';
@@ -74,6 +81,7 @@ class FollowEntry {
       followedAt: parsedAt,
       isVerified:
           json['verified_by_admin'] == true || json['verified'] == true,
+      verificationCategory: json['verification']?.toString(),
     );
   }
 }
@@ -96,6 +104,12 @@ class SuggestedPhotographer {
   /// rows were the one creator list with no tick on them.
   final bool isVerified;
 
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
+
   /// What this creator shoots — "Events & Nature". Shown beside the follower
   /// count.
   ///
@@ -115,6 +129,7 @@ class SuggestedPhotographer {
     this.profileUrl,
     this.category,
     this.isVerified = false,
+    this.verificationCategory,
   });
 
   /// The creator's category line, in the order the payload is worth reading.
@@ -172,6 +187,7 @@ class SuggestedPhotographer {
       category: _categoryOf(json),
       isVerified:
           json['verified_by_admin'] == true || json['verified'] == true,
+      verificationCategory: json['verification']?.toString(),
     );
   }
 }

@@ -99,6 +99,12 @@ void main() {
         'lib/features/notifications/presentation/pages/notifications_page.dart',
         // The widget itself.
         'lib/core/common/widgets/verified_badge.dart',
+        // And the map it draws through. Verification has categories now —
+        // an ID check, a studio under contract and a press account are three
+        // different claims — so the tick is one entry in a table of marks
+        // rather than the only one. This is still the badge mechanism, not a
+        // screen hand-rolling its own, which is what this test is about.
+        'lib/core/common/widgets/verification_badges.dart',
       };
 
       for (final entity in Directory('lib').listSync(recursive: true)) {

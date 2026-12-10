@@ -368,6 +368,7 @@ class RequestInterest {
     this.rating,
     this.ratingCount = 0,
     this.verified = false,
+    this.verificationCategory,
     this.portfolio = const [],
     this.viewed = false,
     this.selected = false,
@@ -395,6 +396,12 @@ class RequestInterest {
   final double? rating;
   final int ratingCount;
   final bool verified;
+
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
 
   /// Their sample shots.
   final List<AdMedia> portfolio;
@@ -449,6 +456,7 @@ class RequestInterest {
       rating: (json['rating'] as num?)?.toDouble(),
       ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
       verified: json['verified_by_admin'] as bool? ?? false,
+      verificationCategory: json['verification']?.toString(),
       portfolio: (json['portfolio'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>()
           .map((m) => AdMedia(

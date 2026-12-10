@@ -6,6 +6,15 @@ class PhotographerModel {
   String? imageUrl;
   double? rating;
 
+  /// Whether the platform vouches for this creator, and for what.
+  ///
+  /// Carried here because a photographer is named on cards and tiles that
+  /// never had the badge at all — the mark belongs wherever the creator is,
+  /// not only on their profile. `verificationCategory` is the slug an admin
+  /// assigned; null is the plain tick. See `VerificationBadges`.
+  bool verified = false;
+  String? verificationCategory;
+
   PhotographerModel(
     this.id,
     this.email,
@@ -13,6 +22,8 @@ class PhotographerModel {
     this.contact, {
     this.imageUrl,
     this.rating,
+    this.verified = false,
+    this.verificationCategory,
   });
 
   PhotographerModel.empty() {
@@ -31,6 +42,8 @@ class PhotographerModel {
       json["contact"] as String,
       imageUrl: json["imageUrl"] as String?,
       rating: (json["rating"] as num?)?.toDouble(),
+      verified: json["verified_by_admin"] == true || json["verified"] == true,
+      verificationCategory: json["verification"]?.toString(),
     );
   }
 

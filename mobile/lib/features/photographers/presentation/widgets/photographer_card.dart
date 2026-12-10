@@ -9,6 +9,7 @@ import 'package:jperg_app/core/theme/app_spacing.dart';
 import 'package:jperg_app/core/widgets/jperg_image.dart';
 import 'package:jperg_app/core/theme/app_icons.dart';
 import 'package:jperg_app/core/utils/avatar_initial.dart';
+import 'package:jperg_app/core/common/widgets/verified_badge.dart';
 
 class PhotographerCard extends StatelessWidget {
   const PhotographerCard({
@@ -40,15 +41,33 @@ class PhotographerCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        photographer.name,
-                        style: TextStyle(
-                          color: ext.greetingColor,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 15.sp,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      // The name and the mark together, and the mark does
+                      // not shrink with a long name: `Flexible` on the text
+                      // alone means the ellipsis eats the name rather than
+                      // the badge, which is the one part that must not be
+                      // half-drawn.
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              photographer.name,
+                              style: TextStyle(
+                                color: ext.greetingColor,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 15.sp,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (photographer.verified) ...[
+                            SizedBox(width: 4.w),
+                            VerifiedBadge(
+                              size: 14,
+                              category: photographer.verificationCategory,
+                            ),
+                          ],
+                        ],
                       ),
                       SizedBox(height: 3.h),
                       if (photographer.rating != null &&

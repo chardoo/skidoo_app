@@ -233,6 +233,13 @@ class EventDiscovery {
   /// `verified_by_admin` on the nested user object.
   final bool photographerVerified;
 
+  /// Which kind of verification, and so which mark goes beside the name.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick, which is
+  /// what every verified creator wore before categories existed — see
+  /// `VerificationBadges`.
+  final String? photographerVerificationCategory;
+
   final List<EventPicture> pictures;
   final int likes;
   final int dislikes;
@@ -279,6 +286,7 @@ class EventDiscovery {
     required this.photographerId,
     this.photographerProfileUrl,
     this.photographerVerified = false,
+    this.photographerVerificationCategory,
     required this.pictures,
     this.likes = 0,
     this.dislikes = 0,
@@ -301,6 +309,8 @@ class EventDiscovery {
           'is_followed': isFollowed,
           if (photographerProfileUrl != null) 'profile_url': photographerProfileUrl,
           'verified': photographerVerified,
+          if (photographerVerificationCategory != null)
+            'verification': photographerVerificationCategory,
         },
         'pictures': pictures.map((p) => p.toMap()).toList(),
         'likes': likes,
@@ -334,6 +344,7 @@ class EventDiscovery {
       photographerId: photographerId,
       photographerProfileUrl: photographerProfileUrl,
       photographerVerified: photographerVerified,
+      photographerVerificationCategory: photographerVerificationCategory,
       pictures: pictures ?? this.pictures,
       likes: likes ?? this.likes,
       dislikes: dislikes ?? this.dislikes,
@@ -386,6 +397,7 @@ class EventDiscovery {
       // so a card built from a profile payload keeps its badge.
       photographerVerified: user['verified'] == true ||
           user['verified_by_admin'] == true,
+      photographerVerificationCategory: user['verification']?.toString(),
       pictures: pics,
       likes: (event['likes'] as num?)?.toInt() ?? 0,
       dislikes: (event['dislikes'] as num?)?.toInt() ?? 0,

@@ -51,7 +51,7 @@ class SearchUserRowTile extends StatelessWidget {
       trailing: user.isVerified
           ? Padding(
               padding: EdgeInsets.only(right: AppSpacing.xs.w),
-              child: const VerifiedBadge(),
+              child: VerifiedBadge(category: user.verificationCategory),
             )
           : null,
       semanticLabel: subtitle.isEmpty ? user.name : '${user.name}, $subtitle',

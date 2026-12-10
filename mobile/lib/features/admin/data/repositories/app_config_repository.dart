@@ -1,3 +1,4 @@
+import 'package:jperg_app/core/common/widgets/verification_badges.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jperg_app/api/dio_client_service.dart';
@@ -31,6 +32,11 @@ class AppConfigRepository {
         resp.data is Map<String, dynamic> ? resp.data as Map<String, dynamic> : {},
       );
       current = config;
+      // The badge registry travels with the config, and the widget that
+      // draws a mark reads it from a static rather than from a provider —
+      // it is drawn in grids, dozens at a time, by widgets with no reason to
+      // know a network call is involved.
+      VerificationBadges.set(config.verificationBadges);
       debugPrint(
         '[AppConfig] loaded — '
         'adsEnabled=${config.adsEnabled} '
@@ -76,6 +82,7 @@ class AppConfigRepository {
             : config.toJson(),
       );
       current = updated;
+      VerificationBadges.set(updated.verificationBadges);
       return updated;
     } on DioException catch (e) {
       debugPrint('[AppConfig] update ERROR ${e.response?.statusCode} ${e.response?.data}');

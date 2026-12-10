@@ -20,6 +20,7 @@ class PublicProfile {
     this.bio = '',
     this.location = '',
     this.verified = false,
+    this.verificationCategory,
     this.followers = 0,
     this.following = 0,
     this.isFollowedByMe = false,
@@ -35,6 +36,12 @@ class PublicProfile {
   final String bio;
   final String location;
   final bool verified;
+
+  /// Which kind of verification, and so which mark they wear.
+  ///
+  /// The category slug an admin assigned. Null is the plain tick — see
+  /// `VerificationBadges`.
+  final String? verificationCategory;
   final int followers;
   final int following;
 
@@ -73,6 +80,7 @@ class PublicProfile {
       bio: str(json['bio']),
       location: str(json['location']),
       verified: json['verified_by_admin'] == true,
+      verificationCategory: json['verification']?.toString(),
       followers: count(stats['followers']),
       following: count(stats['following']),
       isFollowedByMe: json['isFollowedByMe'] == true,

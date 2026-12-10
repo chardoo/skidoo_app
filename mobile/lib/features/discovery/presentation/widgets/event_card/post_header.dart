@@ -113,7 +113,11 @@ class PostHeader extends StatelessWidget {
                       // recognisable from the feed without opening them.
                       if (event.photographerVerified) ...[
                         SizedBox(width: 4.w),
-                        VerifiedBadge(size: 14, onImage: onImage),
+                        VerifiedBadge(
+                          size: 14,
+                          onImage: onImage,
+                          category: event.photographerVerificationCategory,
+                        ),
                       ],
                       if (isOwner) ...[
                         SizedBox(width: 6.w),

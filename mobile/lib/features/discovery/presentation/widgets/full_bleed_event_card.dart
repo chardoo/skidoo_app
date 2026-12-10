@@ -1317,7 +1317,12 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                                 // survive the truncation.
                                 if (event.photographerVerified) ...[
                                   SizedBox(width: 4.w),
-                                  const VerifiedBadge(size: 14, onImage: true),
+                                  VerifiedBadge(
+                                    size: 14,
+                                    onImage: true,
+                                    category:
+                                        event.photographerVerificationCategory,
+                                  ),
                                 ],
                               ],
                             ),
