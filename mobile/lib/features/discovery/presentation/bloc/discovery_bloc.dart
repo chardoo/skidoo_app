@@ -18,6 +18,7 @@ import 'package:jperg_app/features/discovery/data/datasources/client_saved_data_
 import 'package:jperg_app/features/discovery/data/services/feed_cache_service.dart';
 import 'package:jperg_app/features/discovery/domain/usecases/get_random_images_usecase.dart';
 import 'package:jperg_app/features/follow/data/follow_repository.dart';
+import 'package:jperg_app/features/music/presentation/feed_music_warmup.dart';
 import 'package:jperg_app/models/chat/like_update.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 import 'package:jperg_app/services/auth_service.dart';
@@ -281,11 +282,17 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     if (cached.isNotEmpty) {
       debugPrint(
           '[DiscoveryBloc] cache hit — ${cached.length} events shown instantly');
+      final shownFromCache = withoutHidden(cached, state.hiddenEventIds);
       emit(DiscoveryState(
-        events: withoutHidden(cached, state.hiddenEventIds),
+        events: shownFromCache,
         hasMore: true,
         hiddenEventIds: state.hiddenEventIds,
       ));
+      // These are the cards about to be on screen, so their soundtracks are
+      // the ones a card will ask for first. Warmed here for the same reason
+      // the opening frames are: the alternative is fetching audio at the
+      // moment it is needed, which is what made the music late.
+      warmFeedSoundtracks(shownFromCache);
     } else {
       emit(DiscoveryState(
           isLoading: true, hiddenEventIds: state.hiddenEventIds));
@@ -358,19 +365,20 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       // is about this moment on screen, and baking it into the cache would pin
       // the same post at the top for ever.
       unawaited(_feedCache.save(events));
-      emit(DiscoveryState(
-        events: withoutHidden(
-          keepFirst(
-            events,
-            // Only what is already on screen is protected, and only when the
-            // reader did not ask for a new deal. The post itself, not its id:
-            // the photo showing on it is part of what must not move.
-            onScreen: event.userInitiated || state.events.isEmpty
-                ? null
-                : state.events.first,
-          ),
-          state.hiddenEventIds,
+      final shown = withoutHidden(
+        keepFirst(
+          events,
+          // Only what is already on screen is protected, and only when the
+          // reader did not ask for a new deal. The post itself, not its id:
+          // the photo showing on it is part of what must not move.
+          onScreen: event.userInitiated || state.events.isEmpty
+              ? null
+              : state.events.first,
         ),
+        state.hiddenEventIds,
+      );
+      emit(DiscoveryState(
+        events: shown,
         currentUserId: userId,
         // Measured on what the server actually returned: a page that happens
         // to be entirely hidden still means there is more behind it.
@@ -381,6 +389,11 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         _enrichInBackground(events, userId);
       }
       _prefetchRooms(events);
+      // The page has landed; its soundtracks start now rather than when a card
+      // reaches one. In the order it is about to be *shown*, not as the server
+      // ranked it — the pin above can put a different post on top, and that is
+      // the card whose music has to be ready.
+      warmFeedSoundtracks(shown);
     } on NetworkException {
       // Keep cached events on screen when offline — only hard-fail if empty.
       if (cached.isEmpty) {

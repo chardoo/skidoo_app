@@ -11,6 +11,7 @@ import 'package:jperg_app/features/discovery/presentation/widgets/full_bleed_eve
 import 'package:jperg_app/features/follow/data/follow_repository.dart';
 import 'package:jperg_app/features/follow/presentation/widgets/feed_suggestions_card.dart';
 import 'package:jperg_app/features/follow/presentation/widgets/following_empty_state.dart';
+import 'package:jperg_app/features/music/presentation/feed_music_warmup.dart';
 import 'package:jperg_app/l10n/app_localizations.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 import 'package:jperg_app/features/discovery/presentation/utils/feed_prefetch.dart'
@@ -316,9 +317,7 @@ class FollowingFeedState extends State<FollowingFeed> {
           // asked for a new deal. See [DiscoveryBloc.keepFirst].
           DiscoveryBloc.keepFirst(
             result.events,
-            onScreen: userInitiated || _events.isEmpty
-                ? null
-                : _events.first,
+            onScreen: userInitiated || _events.isEmpty ? null : _events.first,
           ),
           (e) => e.id,
         );
@@ -329,6 +328,10 @@ class FollowingFeedState extends State<FollowingFeed> {
         _page = 1;
         _hasMore = result.hasMore;
       });
+      // The page has landed — the soundtracks at the top of it start onto the
+      // disk now, so the card the tab opens on has a local file to play rather
+      // than a redirect and a buffer to sit through.
+      warmFeedSoundtracks(_events);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -377,7 +380,8 @@ class FollowingFeedState extends State<FollowingFeed> {
   Future<void> _loadSuggestions({bool grow = false}) async {
     if (_loadingSuggestions || (grow && !_hasMoreSuggestions)) return;
     _loadingSuggestions = true;
-    final limit = grow ? _suggestionLimit + _suggestionPageSize : _suggestionLimit;
+    final limit =
+        grow ? _suggestionLimit + _suggestionPageSize : _suggestionLimit;
 
     try {
       final results = widget.loadSuggestions != null
@@ -446,8 +450,7 @@ class FollowingFeedState extends State<FollowingFeed> {
     setState(() {
       // A load-more may have landed inside the undo window, so the old index is
       // a hint rather than a guarantee.
-      _events = [..._events]
-        ..insert(index.clamp(0, _events.length), event);
+      _events = [..._events]..insert(index.clamp(0, _events.length), event);
     });
   }
 
@@ -476,7 +479,13 @@ class FollowingFeedState extends State<FollowingFeed> {
     // The next event's opening frame, decoded while this card is being read.
     // Suggestion slots are skipped: they carry no event, and the post below
     // one is what a swipe is heading for.
-    prefetch.warmEventFirstFrames(context, _eventsAfter(slotIndex));
+    final below = _eventsAfter(slotIndex);
+    prefetch.warmEventFirstFrames(context, below);
+
+    // And their soundtracks. The posts below only — the card in front holds
+    // the player and is streaming its own track. See [warmFeedSoundtracks] for
+    // why calling this on every slot is cheap.
+    warmFeedSoundtracks(below);
 
     // Top the pool up before the last slice is reached, so the next card is
     // ready rather than silently skipped.
@@ -572,50 +581,50 @@ class FollowingFeedState extends State<FollowingFeed> {
           return false;
         },
         child: PageView.builder(
-        controller: _pageCtrl,
-        scrollDirection: Axis.vertical,
-        onPageChanged: _onPageChanged,
-        itemCount: _slots.length + (_loadingMore ? 1 : 0),
-        itemBuilder: (context, i) {
-          if (i == _slots.length) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          controller: _pageCtrl,
+          scrollDirection: Axis.vertical,
+          onPageChanged: _onPageChanged,
+          itemCount: _slots.length + (_loadingMore ? 1 : 0),
+          itemBuilder: (context, i) {
+            if (i == _slots.length) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-          final slot = _slots[i];
-          final suggestions = slot.suggestions;
-          if (suggestions != null) {
-            // Scaled to fit rather than stretched to fill — the same wrapper
-            // the Feed tab puts round its ads and requests. Without it the
-            // card is pulled to the height of the viewport and five rows of
-            // creators float in a screen of empty space.
-            return FittedBox(
-              fit: BoxFit.contain,
-              child: SizedBox(
-                width: MediaQuery.sizeOf(context).width,
-                child: FeedSuggestionsCard(suggestions: suggestions),
-              ),
+            final slot = _slots[i];
+            final suggestions = slot.suggestions;
+            if (suggestions != null) {
+              // Scaled to fit rather than stretched to fill — the same wrapper
+              // the Feed tab puts round its ads and requests. Without it the
+              // card is pulled to the height of the viewport and five rows of
+              // creators float in a screen of empty space.
+              return FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  child: FeedSuggestionsCard(suggestions: suggestions),
+                ),
+              );
+            }
+
+            final event = slot.event!;
+            return FullBleedEventCard(
+              key: ValueKey('following_event_${event.id}'),
+              event: event,
+              // The slot index, not the event index: it is matched against
+              // [_activeCardIndex] to decide which card's video and music may
+              // play, and a suggestions card matching nothing is the point —
+              // nothing plays while one is on screen.
+              cardIndex: i,
+              activeCardIndex: _activeCardIndex,
+              // A tap belongs to the chrome here, exactly as it does on the Feed
+              // tab — the card handles it. The way into an album is the card's
+              // own "Explore event photos", so this feed has no destination of
+              // its own to hand down.
+              onTap: () {},
+              onHide: () => _onHide(event.id),
             );
-          }
-
-          final event = slot.event!;
-          return FullBleedEventCard(
-            key: ValueKey('following_event_${event.id}'),
-            event: event,
-            // The slot index, not the event index: it is matched against
-            // [_activeCardIndex] to decide which card's video and music may
-            // play, and a suggestions card matching nothing is the point —
-            // nothing plays while one is on screen.
-            cardIndex: i,
-            activeCardIndex: _activeCardIndex,
-            // A tap belongs to the chrome here, exactly as it does on the Feed
-            // tab — the card handles it. The way into an album is the card's
-            // own "Explore event photos", so this feed has no destination of
-            // its own to hand down.
-            onTap: () {},
-            onHide: () => _onHide(event.id),
-          );
-        },
-      ),
+          },
+        ),
       ),
     );
   }

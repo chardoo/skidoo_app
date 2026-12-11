@@ -14,6 +14,7 @@ import 'package:jperg_app/features/discovery/presentation/bloc/discovery_bloc.da
 import 'package:jperg_app/features/discovery/presentation/widgets/full_bleed_event_card.dart';
 import 'package:jperg_app/features/discovery/presentation/utils/feed_prefetch.dart';
 import 'package:jperg_app/features/music/presentation/feed_music_controller.dart';
+import 'package:jperg_app/features/music/presentation/feed_music_warmup.dart';
 import 'package:jperg_app/features/home/presentation/pages/home_page.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 import 'package:jperg_app/core/theme/app_spacing.dart';
@@ -135,6 +136,12 @@ class _DiscoveryViewState extends State<_DiscoveryView> {
     if (sl.isRegistered<FeedMusicController>() && index + 1 < events.length) {
       sl<FeedMusicController>().prefetchNext(events[index + 1].music);
     }
+    // The cards below, warmed without waiting for this one to start sounding.
+    // The two overlap by design and cannot conflict: both are idempotent
+    // warm-ups over one cache, so whichever gets there first is the only one
+    // that fetches. This is the half that still works when the card in front
+    // has no music of its own to sound first.
+    warmFeedSoundtracks(events.skip(index + 1));
   }
 
   /// Ask for another page while the drag is still moving.

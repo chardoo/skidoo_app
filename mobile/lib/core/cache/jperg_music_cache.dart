@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -166,4 +167,125 @@ Future<void> warmAudioCache(String streamUrl) async {
   } finally {
     _warming.remove(streamUrl);
   }
+}
+
+// ── Warming a page of soundtracks as it lands ───────────────────────────────
+
+/// How many of a landing page's soundtracks are put on the disk up front.
+///
+/// Three. The card the feed opens on, plus the two a swipe can reach while the
+/// first is being looked at.
+///
+/// Images are warmed fourteen cards deep and that depth is affordable because
+/// a capped feed rung is ~204 KB. A preview track is ~300–500 KB and each miss
+/// is a billed resolution upstream, so the audio runway is shallow on purpose
+/// — see [JpergMusicCache]. Three is also all the depth the complaint needed:
+/// what was late was the card in front of the reader, not the tenth one down.
+const int kSoundtrackWarmAhead = 3;
+
+/// How long the first warm-up of an idle burst holds back.
+///
+/// A soundtrack warm-up starts at the same moment as the photograph on the
+/// card it belongs to — that is the whole point of starting it when the page
+/// lands — and `dart:io`'s HTTP/1.1 client cannot multiplex, so the two open
+/// separate sockets and compete. Half a megabyte of audio winning that race
+/// against 204 KB of photograph would trade a late soundtrack for a late
+/// picture, which is the worse of the two.
+///
+/// So the picture gets a head start. 400 ms is comfortably past a feed rung
+/// off a warm edge (~0.15 s, measured — see `feed_prefetch.dart`) and still
+/// far inside the time a card takes to settle and ask for sound.
+///
+/// Only the *first* fetch of a burst waits. Once audio is on the wire the head
+/// start has been served, so the rest chain straight on.
+const Duration _soundtrackHeadStart = Duration(milliseconds: 400);
+
+/// What is waiting to be fetched. Replaced wholesale rather than appended to —
+/// see [warmSoundtracksAhead].
+var _soundtrackQueue = <String>[];
+Timer? _soundtrackTimer;
+var _soundtrackActive = false;
+
+/// Put the soundtracks a feed is about to reach onto the disk.
+///
+/// **Newest intent wins.** Each call *replaces* what was queued instead of
+/// adding to it, which is what makes this safe to call on every page a thumb
+/// flies past: a flick through fifteen cards supersedes its own warm-ups
+/// fourteen times and costs the one fetch in flight plus the three where it
+/// lands, not fifteen. Appending would have turned the one path that generates
+/// billed upstream resolutions into exactly the unbounded one
+/// [JpergMusicCache] exists to prevent.
+///
+/// Fire and forget, one at a time, and silent on failure: a warm-up that does
+/// not finish leaves the card to stream on arrival, exactly as it did before
+/// any of this existed.
+///
+/// An empty [streamUrls] is a no-op rather than a clear. A page with no scored
+/// events says nothing about where the reader is heading, and dropping a
+/// pending warm-up on account of it would un-warm the card below for no
+/// reason.
+void warmSoundtracksAhead(
+  Iterable<String> streamUrls, {
+  int ahead = kSoundtrackWarmAhead,
+}) {
+  final targets = <String>[];
+  for (final url in streamUrls) {
+    if (url.isEmpty || targets.contains(url)) continue;
+    // Already on the wire — through here or through [warmAudioCache] — so
+    // queueing it would be a second transfer of the same bytes.
+    if (_warming.contains(url)) continue;
+    targets.add(url);
+    if (targets.length >= ahead) break;
+  }
+  if (targets.isEmpty) return;
+
+  _soundtrackQueue = targets;
+  if (_soundtrackActive || _soundtrackTimer != null) return;
+  _soundtrackTimer = Timer(_soundtrackHeadStart, () {
+    _soundtrackTimer = null;
+    _pumpSoundtracks();
+  });
+}
+
+void _pumpSoundtracks() {
+  if (_soundtrackActive || _soundtrackQueue.isEmpty) return;
+  final url = _soundtrackQueue.removeAt(0);
+  _soundtrackActive = true;
+  unawaited(_warmOneSoundtrack(url));
+}
+
+Future<void> _warmOneSoundtrack(String url) async {
+  try {
+    // Look before fetching. `downloadFile` goes to the network whatever is on
+    // disk, so without this the recurring popular tracks — the ones the cache
+    // exists for — would be re-fetched, and re-billed, on every page.
+    if (await cachedAudioFileIfPresent(url) == null) {
+      await warmAudioCache(url);
+    }
+  } catch (_) {
+    // See warmAudioCache: nothing waited on this.
+  } finally {
+    _soundtrackActive = false;
+    // Straight on — the head start above is spent once audio is on the wire.
+    _pumpSoundtracks();
+  }
+}
+
+/// What is queued but not yet started, for tests.
+///
+/// The head start means a test can assert on what a burst *will* fetch without
+/// a disk or a network — which is the half of this worth pinning, since the
+/// fetch itself wants both.
+@visibleForTesting
+List<String> get pendingSoundtrackWarmups =>
+    List<String>.unmodifiable(_soundtrackQueue);
+
+/// Forget what is queued, for tests — the queue is process-wide state.
+@visibleForTesting
+void resetSoundtrackWarmQueue() {
+  _soundtrackTimer?.cancel();
+  _soundtrackTimer = null;
+  _soundtrackQueue = <String>[];
+  _soundtrackActive = false;
+  _warming.clear();
 }

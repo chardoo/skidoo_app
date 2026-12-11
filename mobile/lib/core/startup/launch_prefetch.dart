@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
 import 'package:jperg_app/features/discovery/domain/usecases/get_random_images_usecase.dart';
+import 'package:jperg_app/features/music/presentation/feed_music_warmup.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 import 'package:jperg_app/services/auth_service.dart';
 
@@ -81,6 +82,13 @@ class LaunchPrefetch {
       );
       debugPrint('[LaunchPrefetch] ${events.length} events in '
           '${sw.elapsedMilliseconds}ms');
+      // The soundtracks, onto the disk, from here — the earliest moment the
+      // first page exists at all, before there is a widget tree to hang a
+      // warm-up off. The card the app opens on is the one whose music was
+      // audibly late, and this is the longest head start it can be given.
+      // Holds back briefly so the first photograph still wins the connection
+      // — see `warmSoundtracksAhead`.
+      warmFeedSoundtracks(events);
       return events;
     } catch (e) {
       // Swallowed to a empty page, deliberately. The splash treats "nothing

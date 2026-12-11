@@ -10,6 +10,7 @@ import 'package:jperg_app/features/discovery/presentation/bloc/discovery_bloc.da
 import 'package:jperg_app/features/discovery/presentation/widgets/full_bleed_event_card.dart';
 import 'package:jperg_app/features/discovery/presentation/utils/feed_prefetch.dart'
     as prefetch;
+import 'package:jperg_app/features/music/presentation/feed_music_warmup.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 import 'package:jperg_app/features/discovery/presentation/widgets/swipe_up_hint.dart';
 import 'package:jperg_app/services/auth_service.dart';
@@ -283,7 +284,17 @@ class EventsFeedState extends State<EventsFeed> {
     // Scanned forward rather than taken at pageIndex + 1, because the slot
     // below may be an ad or a request — those load themselves, and the event
     // after them is the thing a swipe is actually heading for.
-    warmEventFirstFrames(_eventsAfter(virtualItems, pageIndex));
+    final below = _eventsAfter(virtualItems, pageIndex);
+    warmEventFirstFrames(below);
+
+    // And their soundtracks, onto the disk. The events *below* only: the card
+    // in front is already claiming the player, and a download racing its own
+    // stream is two transfers competing for one connection.
+    //
+    // Safe to call on every page a thumb flies past — each call supersedes the
+    // last rather than adding to it, so a flick costs the one fetch in flight
+    // and not one per card. See [warmFeedSoundtracks].
+    warmFeedSoundtracks(below);
   }
 
   /// The next [kFeedWarmAhead] events below [pageIndex], ads and requests
