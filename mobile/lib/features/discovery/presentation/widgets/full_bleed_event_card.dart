@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:jperg_app/core/identity/creator_label.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:jperg_app/core/cache/jperg_image_cache.dart';
@@ -57,6 +58,15 @@ import 'package:jperg_app/core/common/widgets/verified_badge.dart';
 /// lock-overlay teaser, no description expand/collapse — just the core
 /// swipe/like/comment/save/share/follow interactions, matching the design
 /// screenshot this was built from.
+/// What this card calls its creator: the handle, falling back to the name.
+///
+/// A feed card says who somebody is *on this platform*; their full name is
+/// for their own profile. See core/identity/creator_label.dart.
+String _creatorLabel(EventDiscovery event) => creatorLabel(
+      username: event.photographerUsername,
+      name: event.photographerName,
+    );
+
 class FullBleedEventCard extends StatefulWidget {
   const FullBleedEventCard({
     super.key,
@@ -684,8 +694,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
   /// [FeedNavBarScope] answers the first half by where this card is in the
   /// tree, which is why a pushed shared-event page gets it right too — it is a
   /// sibling of the Home shell, not a descendant.
-  bool get _navBarUp =>
-      FeedNavBarScope.of(context) && FeedChrome.visible.value;
+  bool get _navBarUp => FeedNavBarScope.of(context) && FeedChrome.visible.value;
 
   /// The description with its hashtags running on from the end of it.
   ///
@@ -1215,8 +1224,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                     // edge: the capsule appearing pushes everything below it
                     // down, so coming up from under the name is the direction
                     // that movement is already going.
-                    if (widget.event.topComment != null &&
-                        _showTopComment) ...[
+                    if (widget.event.topComment != null && _showTopComment) ...[
                       TweenAnimationBuilder<double>(
                         // Keyed to the comment so a recycled card replays the
                         // arrival for its own post instead of inheriting a
@@ -1275,7 +1283,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                         // would strand a "by" at the end of the first line.
                         // Empty when the event carries no photographer name,
                         // rather than a "by" with nothing after it.
-                        if (event.photographerName.isNotEmpty)
+                        if (_creatorLabel(event).isNotEmpty)
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             // The same destination the avatar below opens. It
@@ -1301,7 +1309,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                                 // shrink, which is what overflowed the row.
                                 Flexible(
                                   child: Text(
-                                    event.photographerName,
+                                    _creatorLabel(event),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -1472,7 +1480,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                         children: [
                           Semantics(
                             button: true,
-                            label: "View ${event.photographerName}'s profile",
+                            label: "View ${_creatorLabel(event)}'s profile",
                             child: GestureDetector(
                               onTap: _openPhotographerProfile,
                               child: CircleAvatar(
@@ -1487,8 +1495,7 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                                     : null,
                                 child: event.photographerProfileUrl == null
                                     ? Text(
-                                        avatarInitial(
-                                            event.photographerName),
+                                        avatarInitial(_creatorLabel(event)),
                                         style: const TextStyle(
                                             color: Colors.white,
                                             fontWeight: FontWeight.w700),

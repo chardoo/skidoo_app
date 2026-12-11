@@ -219,6 +219,13 @@ class EventDiscovery {
   final String id;
   final String eventName;
   final String photographerName;
+
+  /// Their handle — `yawmensah4821` — which is what every screen but their
+  /// own profile prints. Empty for an account that has none; see
+  /// `core/identity/creator_label.dart`, which is what turns the pair into a
+  /// line and is the only thing that should.
+  final String photographerUsername;
+
   final String photographerId;
 
   /// The photographer's personal avatar — canonical field is `profile_url`
@@ -283,6 +290,7 @@ class EventDiscovery {
     required this.id,
     required this.eventName,
     required this.photographerName,
+    this.photographerUsername = '',
     required this.photographerId,
     this.photographerProfileUrl,
     this.photographerVerified = false,
@@ -306,6 +314,7 @@ class EventDiscovery {
         'user': {
           'id': photographerId,
           'name': photographerName,
+          'username': photographerUsername,
           'is_followed': isFollowed,
           if (photographerProfileUrl != null) 'profile_url': photographerProfileUrl,
           'verified': photographerVerified,
@@ -341,6 +350,7 @@ class EventDiscovery {
       id: id,
       eventName: eventName,
       photographerName: photographerName,
+      photographerUsername: photographerUsername,
       photographerId: photographerId,
       photographerProfileUrl: photographerProfileUrl,
       photographerVerified: photographerVerified,
@@ -388,6 +398,7 @@ class EventDiscovery {
       eventName: event['eventName']?.toString() ??
           event['name']?.toString() ?? '',
       photographerName: user['name']?.toString() ?? '',
+      photographerUsername: user['username']?.toString() ?? '',
       photographerId: user['id']?.toString() ?? '',
       photographerProfileUrl: (user['profile_url'] as String?)?.isNotEmpty == true
           ? user['profile_url'] as String

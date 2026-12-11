@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jperg_app/core/identity/creator_label.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/features/discovery/presentation/widgets/card_interaction_bar.dart';
@@ -52,7 +53,14 @@ class PostHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = event.photographerName;
+    // The handle, not the name. A feed card says who somebody is *on this
+    // platform*; their full name belongs to their own profile, which is the
+    // one screen about the person rather than the post. See
+    // core/identity/creator_label.dart, which owns the fallback.
+    final name = creatorLabel(
+      username: event.photographerUsername,
+      name: event.photographerName,
+    );
     final nameColor = onImage ? Colors.white : ext.greetingColor;
     final iconColor = onImage ? Colors.white : ext.greetingColor;
     final textShadows = onImage

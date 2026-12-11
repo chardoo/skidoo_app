@@ -27,6 +27,12 @@ class FollowEntry {
   final String id;
   final String type; // "photographer" | "client"
   final String name;
+
+  /// Their handle. A Following row prints this rather than the name — their
+  /// name is for their own profile. Empty for an account that has none; see
+  /// `core/identity/creator_label.dart`.
+  final String username;
+
   final String? profileUrl;
   final bool? notify;
   final DateTime? followedAt;
@@ -45,6 +51,7 @@ class FollowEntry {
     required this.id,
     required this.type,
     required this.name,
+    this.username = '',
     this.profileUrl,
     this.notify,
     this.followedAt,
@@ -58,6 +65,7 @@ class FollowEntry {
         id: id,
         type: type,
         name: name,
+        username: username,
         profileUrl: profileUrl,
         notify: notify ?? this.notify,
         followedAt: followedAt,
@@ -74,6 +82,7 @@ class FollowEntry {
       id: (json['id'] ?? '').toString(),
       type: (json['type'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
+      username: (json['username'] ?? '').toString(),
       profileUrl: (json['profile_url'] as String?)?.isNotEmpty == true
           ? json['profile_url'] as String
           : null,

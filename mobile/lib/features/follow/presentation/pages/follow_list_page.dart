@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jperg_app/core/identity/creator_label.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/utils/time_formatter.dart';
 import 'package:jperg_app/core/widgets/animations/app_animations.dart';
@@ -19,6 +20,12 @@ enum FollowListTab { followers, following }
 /// Backed by GET /follow/followers and GET /follow/following — both return the
 /// *current user's* relationships, so this page is only meaningful for the
 /// signed-in user's own profile.
+/// What a Following row calls somebody: their handle, falling back to their
+/// name. Their full name is for their own profile — see
+/// core/identity/creator_label.dart.
+String _label(FollowEntry entry) =>
+    creatorLabel(username: entry.username, name: entry.name);
+
 class FollowListPage extends StatefulWidget {
   const FollowListPage({
     super.key,
@@ -327,7 +334,7 @@ class _FollowTile extends StatelessWidget {
       child: Row(
         children: [
           UserAvatar(
-            initial: entry.name,
+            initial: _label(entry),
             imageUrl: entry.profileUrl,
             radius: 24,
             backgroundColor: ext.accentGold,
@@ -343,7 +350,7 @@ class _FollowTile extends StatelessWidget {
                   children: [
                     Flexible(
                       child: Text(
-                        entry.name.isEmpty ? 'Unknown' : entry.name,
+                        _label(entry).isEmpty ? 'Unknown' : _label(entry),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -355,7 +362,8 @@ class _FollowTile extends StatelessWidget {
                     ),
                     if (entry.isVerified) ...[
                       const SizedBox(width: 4),
-                      VerifiedBadge(size: 14, category: entry.verificationCategory),
+                      VerifiedBadge(
+                          size: 14, category: entry.verificationCategory),
                     ],
                   ],
                 ),
@@ -377,8 +385,8 @@ class _FollowTile extends StatelessWidget {
             Semantics(
               button: true,
               label: entry.notify!
-                  ? 'Turn off notifications for ${entry.name}'
-                  : 'Turn on notifications for ${entry.name}',
+                  ? 'Turn off notifications for ${_label(entry)}'
+                  : 'Turn on notifications for ${_label(entry)}',
               child: IconButton(
                 tooltip:
                     entry.notify! ? 'Notifications on' : 'Notifications off',
@@ -402,7 +410,7 @@ class _FollowTile extends StatelessWidget {
     if (onTap == null) return row;
     return Semantics(
       button: true,
-      label: 'Open ${entry.name}’s profile',
+      label: 'Open ${_label(entry)}’s profile',
       child: InkWell(onTap: onTap, child: row),
     );
   }

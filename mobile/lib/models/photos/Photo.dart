@@ -103,7 +103,25 @@ class Photo {
 
   /// Display name of the photographer who shot the event. Empty when the
   /// endpoint that produced this record doesn't embed the event's owner.
+  ///
+  /// **For their own profile.** Everywhere else prints
+  /// [photographerUsername]; see `core/identity/creator_label.dart`.
   final String photographerName;
+
+  /// Their handle — `yawmensah4821`. Empty for an account that has none, and
+  /// for an endpoint that does not embed the owner.
+  final String photographerUsername;
+
+  /// Whether this creator carries the verified tick, and which kind.
+  ///
+  /// **Wherever the name goes, the tick goes.** A badge that appears on the
+  /// feed and not in the viewer reads as the badge being unreliable rather
+  /// than absent. The category decides which mark is drawn — see
+  /// `VerifiedBadge` and the server's `app/utils/verification_badges.py`;
+  /// null is the plain tick, which is what every creator verified before
+  /// categories existed still wears.
+  final bool photographerVerified;
+  final String? photographerVerificationCategory;
 
   /// Photographer's avatar. See the `profile_url` contract — `profile_url`
   /// is canonical, the legacy `profile` array is only a fallback.
@@ -158,8 +176,7 @@ class Photo {
   /// endpoint sends it — where it's missing the url still gives it away, and
   /// without this such a record loses its play badge and opens in the photo
   /// viewer instead of the player.
-  bool get isVideo =>
-      mediaType == 'video' || MediaTransform.isVideoUrl(url);
+  bool get isVideo => mediaType == 'video' || MediaTransform.isVideoUrl(url);
 
   /// What to hand [MediaTransform.image] so it fetches a stored rung rather
   /// than the full-resolution original — see [ImageLadder].
@@ -193,6 +210,9 @@ class Photo {
       this.blurhash,
       this.durationSeconds,
       this.photographerName = '',
+      this.photographerUsername = '',
+      this.photographerVerified = false,
+      this.photographerVerificationCategory,
       this.photographerAvatarUrl = '',
       this.location = '',
       this.isPurchased = false,
@@ -214,6 +234,33 @@ class Photo {
       }
     }
     return '';
+  }
+
+  /// Whether any of [sources] says this creator is verified.
+  ///
+  /// Two spellings, because two things send it: `verified` is what the feed
+  /// shapes, `verified_by_admin` is the column's own name and is what
+  /// `verification_badges.fields` emits. A reader that knew only one of them
+  /// drew a plain row for a verified creator on half the screens.
+  static bool _verifiedOf(List<Map<String, dynamic>?> sources) {
+    for (final source in sources) {
+      if (source == null) continue;
+      if (source['verified'] == true || source['verified_by_admin'] == true) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Which kind of verification, or null for the plain tick.
+  static String? _verificationCategoryOf(List<Map<String, dynamic>?> sources) {
+    for (final source in sources) {
+      if (source == null) continue;
+      final raw = source['verification'] ?? source['verification_category'];
+      final value = raw?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return null;
   }
 
   /// Photographer avatar, honouring the `profile_url`-over-`profile[]`
@@ -273,9 +320,8 @@ class Photo {
       eventId: _pick([event], ['id']).isNotEmpty
           ? _pick([event], ['id'])
           : _pick([picture, json], ['eventId']),
-      priceCurrency: (picture['priceCurrency'] ?? json['priceCurrency'])
-              ?.toString() ??
-          '',
+      priceCurrency:
+          (picture['priceCurrency'] ?? json['priceCurrency'])?.toString() ?? '',
       iosPriceCents: (picture['iosPriceCents'] as num?)?.toInt(),
       isFree: (picture['isFree'] ?? json['isFree'] ?? false) as bool,
       iosProductId: picture['iosProductId']?.toString(),
@@ -297,6 +343,13 @@ class Photo {
               ?.toDouble(),
       photographerName:
           _pick([user, event], ['name', 'userName', 'photographerName']),
+      photographerUsername:
+          _pick([user, event], ['username', 'photographerUsername']),
+      // `verified` is what the feed sends and `verified_by_admin` is the
+      // column's own name; both turn up, so both are read.
+      photographerVerified: _verifiedOf([user, event, json]),
+      photographerVerificationCategory:
+          _verificationCategoryOf([user, event, json]),
       photographerAvatarUrl: _avatarOf(user),
       location: _pick([event], ['location', 'city', 'venue']),
       isPurchased:
@@ -346,6 +399,13 @@ class Photo {
               ?.toDouble(),
       photographerName:
           _pick([user, event], ['name', 'userName', 'photographerName']),
+      photographerUsername:
+          _pick([user, event], ['username', 'photographerUsername']),
+      // `verified` is what the feed sends and `verified_by_admin` is the
+      // column's own name; both turn up, so both are read.
+      photographerVerified: _verifiedOf([user, event, json]),
+      photographerVerificationCategory:
+          _verificationCategoryOf([user, event, json]),
       photographerAvatarUrl: _avatarOf(user),
       location: _pick([event], ['location', 'city', 'venue']),
       // Was omitted, so every photo from the search-images stream claimed to

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:jperg_app/core/common/widgets/verified_badge.dart';
+import 'package:jperg_app/core/identity/creator_label.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:jperg_app/core/common/widgets/user_avatar.dart';
 import 'package:jperg_app/core/theme/app_spacing.dart';
@@ -39,8 +41,19 @@ class FoundPhotoMetaBar extends StatelessWidget {
   /// only in Found you. Passed straight through to [FoundPhotoQuickActions].
   final bool purchaseGated;
 
-  String get _name =>
-      photo.photographerName.isNotEmpty ? photo.photographerName : 'Photographer';
+  /// The handle, falling back to their name and then to a readable word.
+  ///
+  /// The bar under a photograph names whoever took it, which is the same
+  /// question every list on the platform asks — and gets the same answer.
+  /// Their full name is for their own profile. See
+  /// core/identity/creator_label.dart.
+  String get _name {
+    final label = creatorLabel(
+      username: photo.photographerUsername,
+      name: photo.photographerName,
+    );
+    return label.isNotEmpty ? label : 'Photographer';
+  }
 
   String get _subtitle => [
         if (photo.eventName.isNotEmpty) photo.eventName,
@@ -139,15 +152,36 @@ class _PhotographerTapTarget extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 14.sp,
-                  fontWeight: FontWeight.w500,
-                ),
+              // The name and the tick, on one line. The viewer was the one
+              // surface naming a creator without it, which reads as the
+              // badge being unreliable rather than absent — see
+              // app/utils/verification_badges.py.
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Flexible, not Expanded: the tick must keep its width on
+                  // a long name rather than being pushed off the row.
+                  Flexible(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 14.sp,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  if (photo.photographerVerified) ...[
+                    SizedBox(width: 4.w),
+                    VerifiedBadge(
+                      size: 14,
+                      onImage: true,
+                      category: photo.photographerVerificationCategory,
+                    ),
+                  ],
+                ],
               ),
               if (subtitle.isNotEmpty)
                 Text(
@@ -186,4 +220,3 @@ class _PhotographerTapTarget extends StatelessWidget {
     );
   }
 }
-

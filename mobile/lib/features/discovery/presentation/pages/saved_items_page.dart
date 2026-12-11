@@ -221,6 +221,17 @@ class _SavedItemsPageState extends State<SavedItemsPage> {
           id: event.id,
           eventName: fallback,
           photographerName: event.photographerName,
+          // Everything about the creator, carried through rather than
+          // re-listed field by field. This rebuild exists to replace one
+          // string — the event's name — and each field left out of it is
+          // one the next screen silently loses: the avatar and the verified
+          // tick were already going that way, and the handle would have
+          // joined them.
+          photographerUsername: event.photographerUsername,
+          photographerProfileUrl: event.photographerProfileUrl,
+          photographerVerified: event.photographerVerified,
+          photographerVerificationCategory:
+              event.photographerVerificationCategory,
           photographerId: event.photographerId,
           pictures: event.pictures,
           likes: event.likes,
@@ -276,7 +287,8 @@ class _SavedItemsPageState extends State<SavedItemsPage> {
       }
 
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => FoundPhotoViewerPage(photos: photos, initialIndex: index),
+        builder: (_) =>
+            FoundPhotoViewerPage(photos: photos, initialIndex: index),
       ));
     } catch (e) {
       debugPrint('[SavedItems] could not open the album: $e');
