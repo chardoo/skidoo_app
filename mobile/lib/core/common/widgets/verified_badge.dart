@@ -71,12 +71,21 @@ class VerifiedBadge extends StatelessWidget {
   /// The badge's overall size, in sp — the seal's width, or the diameter of
   /// the disc a category mark sits in.
   ///
-  /// 18 rather than 16. At 16 the disc is barely wider than the capital
-  /// letters beside it and the glyph inside has nowhere to go, so a camera
-  /// or a briefcase reads as a smudge; the seal got away with it because its
-  /// shape is recognisable at any size. Two points is the difference between
-  /// a mark you can identify at a glance and one you have to look at.
-  static const double defaultSize = 18;
+  /// **22, and the number is a floor rather than a preference.** It was 18,
+  /// which is within a couple of points of the names it sits beside — 14sp
+  /// on a feed card, 16 on a creator profile, 18 on a public one — so the
+  /// mark read as a punctuation glyph in the text rather than as a thing the
+  /// platform was asserting. A badge the same height as the capital letters
+  /// next to it is not a badge; it is a full stop.
+  ///
+  /// A badge is also a *target* in the places it explains itself, and 18sp
+  /// is under every tap-size guideline there is.
+  ///
+  /// Still one number for every surface. The alternative — scaling it to
+  /// whatever text happens to be beside it — makes the same claim look
+  /// different on every screen, which is the thing this widget was written
+  /// to stop. A caller that genuinely needs another size passes [size].
+  static const double defaultSize = 22;
 
   /// How much of the disc the glyph occupies.
   ///
@@ -84,7 +93,12 @@ class VerifiedBadge extends StatelessWidget {
   /// full diameter touches the edges and the disc stops reading as a disc.
   /// Two thirds leaves a ring of colour around it, which is what makes the
   /// thing look like a badge rather than a coloured square with a hole.
-  static const double _glyphRatio = 0.64;
+  ///
+  /// 0.68 rather than 0.64: the glyph is the part anybody actually reads —
+  /// a camera, a shield — and the ring only has to be visible, not wide. At
+  /// the smaller ratio a category mark spent a third of its diameter on
+  /// nothing.
+  static const double _glyphRatio = 0.68;
 
   /// The shadow a badge carries over a photograph.
   ///

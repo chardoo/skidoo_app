@@ -98,40 +98,57 @@ class JustAudioFeedMusicPlayer implements FeedMusicPlayer {
     // with several it cycles them. Either way the card never goes quiet on its
     // own — which matters more than usual here, because the stand-in provider
     // serves 30-second previews and almost every card outlives one.
-    await _player.setLoopMode(LoopMode.all);
-    await _player.setAudioSource(
-      ConcatenatingAudioSource(
-        children: [
-          for (final url in urls) AudioSource.uri(_toUri(url)),
-        ],
-      ),
-      // **Buffered now, not at `play()`.** Preloading is not playing: the
-      // controller still decides when sound begins, and it still has its
-      // gates to check first — this only starts filling the buffer while it
-      // does.
-      //
-      // It was false, which deferred *every* byte to the first `play()`. On a
-      // cold track that put the whole chain — DNS, our redirect to the signed
-      // URL, the connection, the first chunk — between the tap and the first
-      // note, with the card already on screen and visibly silent. A cached
-      // track was quick and an uncached one was not, which is exactly how the
-      // problem was described.
-      //
-      // The work has to happen either way; this is about when. Here it
-      // overlaps the seek and the volume ramp that follow, and `play()`
-      // becomes the instant thing it reads as.
-      preload: true,
-    );
-
-    // Recorded only once the source is actually set.
     //
-    // This used to be assigned before the await, which turned any single
-    // failure into a permanent one: the throw left `_loaded` holding urls the
-    // player had never accepted, so every later attempt at the same soundtrack
-    // matched the guard above and returned immediately — skipping the load
-    // that would have fixed it, on a player with no source at all. The card
-    // then reported itself as playing and produced silence, for the rest of
-    // the session.
+    // Not awaited: it is a property, the source below does not depend on it,
+    // and awaiting it put a platform round trip in front of every card.
+    unawaited(_player.setLoopMode(LoopMode.all));
+
+    // **Preloading, and deliberately not waited for.**
+    //
+    // `setAudioSource` with `preload: true` resolves when the platform has
+    // loaded and *prepared* the source — it returns the track's duration,
+    // which it cannot know before fetching enough of the file to read it. So
+    // awaiting it does the opposite of what preloading is for: the whole
+    // network chain lands in front of the seek, the fade and `play()`, with
+    // the card on screen and silent the entire time. That is the delay this
+    // was meant to remove, moved rather than removed.
+    //
+    // `play()` on a source still preparing is not an error on either
+    // platform — both queue it and begin the moment the buffer allows — so
+    // letting the two overlap is what makes the first note arrive as early
+    // as the bytes permit.
+    //
+    // The failure still has to land somewhere, which is what the catch is
+    // for: without it an unplayable URL becomes an unhandled async error
+    // rather than a card that is quietly silent.
+    unawaited(_player
+        .setAudioSource(
+          ConcatenatingAudioSource(
+            children: [
+              for (final url in urls) AudioSource.uri(_toUri(url)),
+            ],
+          ),
+          preload: true,
+        )
+        .catchError((Object error) {
+      debugPrint('[Music] source failed to load: $error');
+      // Clearing this is what keeps one failure from becoming permanent:
+      // the guard at the top of this method is keyed on it, so a soundtrack
+      // left recorded as loaded on a player that rejected it would never be
+      // attempted again.
+      _loaded = null;
+      return null;
+    }));
+
+    // Recorded now, because the guard at the top of this method has to stop
+    // a second card loading the same soundtrack over the first — and that
+    // race is live precisely because the load is no longer awaited.
+    //
+    // A failure clears it, in the catch above. The version that set this
+    // *after* a successful await turned one failure into a permanent one:
+    // the throw left `_loaded` holding urls the player had never accepted,
+    // so every later attempt matched the guard and returned immediately, on
+    // a player with no source at all.
     _loaded = List.unmodifiable(urls);
   }
 

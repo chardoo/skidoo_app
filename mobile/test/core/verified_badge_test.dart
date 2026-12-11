@@ -129,4 +129,40 @@ void main() {
       );
     });
   });
+
+  group('the size', () {
+    test('is bigger than the names it sits beside', () {
+      // It was 18, within a couple of points of every name next to it — 14sp
+      // on a feed card, 16 on a creator profile, 18 on a public one — so the
+      // mark read as punctuation in the text rather than as a claim. A badge
+      // the same height as the capitals beside it is not a badge.
+      //
+      // 20 is the floor rather than the number, so raising it further does
+      // not fail this; shrinking it back to the size of the type does.
+      expect(VerifiedBadge.defaultSize, greaterThanOrEqualTo(20));
+    });
+
+    test('no screen overrides it', () {
+      // One size everywhere is the same rule as one colour everywhere, and
+      // it was holding by accident: nothing passed `size`, and nothing
+      // checked. A call site that needs its own is a decision worth making
+      // deliberately — add it here with the reason when there is one.
+      final offenders = <String>[];
+      for (final entity in Directory('lib').listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (entity.path.endsWith('verified_badge.dart')) continue;
+        final source = entity.readAsStringSync();
+        for (final match in RegExp(
+          r'VerifiedBadge\((?:[^()]|\([^()]*\))*\)',
+          dotAll: true,
+        ).allMatches(source)) {
+          if (match.group(0)!.contains('size:')) {
+            offenders.add(entity.path);
+          }
+        }
+      }
+      expect(offenders, isEmpty,
+          reason: 'the badge is one size everywhere, like it is one colour');
+    });
+  });
 }

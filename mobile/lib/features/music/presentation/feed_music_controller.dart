@@ -505,6 +505,11 @@ class FeedMusicController with WidgetsBindingObserver {
       if (generation != _generation) return;
       if (sources.isEmpty) return;
 
+      // Returns once the source has been *handed* to the player, not once it
+      // has buffered — see [FeedMusicPlayer.load], where the preload is
+      // deliberately left in flight. That is what lets the seek, the volume
+      // reset and `play()` below overlap the download instead of queueing
+      // behind it.
       await _player.load(sources);
       if (generation != _generation) return;
 
@@ -536,6 +541,12 @@ class FeedMusicController with WidgetsBindingObserver {
 
       // Come up from silence rather than punching in at full volume: the load
       // above may have taken a moment, and starting loud is jarring.
+      //
+      // The last await before sound, and it has to stay one: playing at the
+      // previous card's volume for even a frame is audible, and a fade that
+      // starts from full volume is not a fade. Everything slower than this —
+      // the source load, the buffer fill — now runs alongside rather than in
+      // front of it.
       await _player.setVolume(0);
 
       // Started, not awaited to completion. [FeedMusicPlayer.play] promises to

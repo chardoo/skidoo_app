@@ -103,7 +103,15 @@ void main() async {
 
   // And again on every return to the foreground, so a flag thrown on the admin
   // dashboard reaches an app that is already running. See AppConfigWatcher.
-  AppConfigWatcher(sl<AppConfigRepository>().fetch).start();
+  //
+  // The photograph registry rides along, for the same reason and with the same
+  // cost: without it a replaced welcome picture reaches a phone only on the
+  // next cold start, which on a phone that is never actually quit is never.
+  // Both are cheap, cacheable reads and neither is awaited by anything.
+  AppConfigWatcher(() => Future.wait([
+        sl<AppConfigRepository>().fetch(),
+        sl<SiteImages>().fetch(),
+      ])).start();
 
   // Listen for App Store transactions from launch, not from the screen that
   // started one. StoreKit replays a purchase that was never finished —
