@@ -134,6 +134,7 @@ FeedMusicController build(
   FakePlayer player, {
   List<bool>? persisted,
   Future<String?> Function(String)? resolveSource,
+  Future<void> Function(String)? warmSource,
 }) =>
     FeedMusicController(
       player: player,
@@ -145,6 +146,9 @@ FeedMusicController build(
       // none of the rules under test here are about caching. The tests that
       // *are* pass their own.
       resolveSource: resolveSource ?? (url) async => url,
+      // Nothing by default. Warming is a background download and the rules
+      // under test here are not about it; the tests that *are* pass their own.
+      warmSource: warmSource ?? (_) async {},
       persistMuted: persisted == null
           ? null
           : (muted) async => persisted.add(muted),
@@ -684,10 +688,11 @@ void main() {
 
     testWidgets('a platform error clears the pill rather than lighting a lie',
         (t) async {
-      // With preload:false nothing validates the source until playback starts,
-      // so a failure arrives on the player's error stream after the pill is
-      // already lit. A lit pill over a silent card claims something the card
-      // is not doing.
+      // A source that loads and then fails to decode reports on the player's
+      // error stream, after the pill is already lit — a lit pill over a
+      // silent card claims something the card is not doing. (A source that
+      // fails to *load* now throws from `load` itself, since it preloads;
+      // that path is the test above.)
       final player = FakePlayer();
       final music = build(player);
       addTearDown(music.dispose);
@@ -1072,19 +1077,70 @@ void _prefetchTests() {
   group('warming the next card\'s soundtrack', () {
     testWidgets('fetches it once this card is playing', (t) async {
       final player = FakePlayer();
-      final asked = <String>[];
-      final music = build(player, resolveSource: (url) async {
-        asked.add(url);
-        return url;
-      });
+      final warmed = <String>[];
+      final music = build(player, warmSource: (url) async => warmed.add(url));
       addTearDown(music.dispose);
 
       music.claim(#cardA, 'event-1', [track('a')]);
       music.prefetchNext([track('b')]);
       await settle(t);
 
-      expect(asked, contains('https://cdn.test/b.mp3'),
+      expect(warmed, contains('https://cdn.test/b.mp3'),
           reason: 'the next card\'s track should be on disk before arrival');
+    });
+
+    testWidgets('nothing is downloaded before the first note', (t) async {
+      // **The fix.** A cold track used to start its own full-speed download
+      // the instant the cache missed, while the player was separately trying
+      // to stream the very same bytes — two transfers racing for one
+      // connection at exactly the moment that decides whether the card feels
+      // instant, and a four-track soundtrack made it five.
+      //
+      // The download still happens, but only once there is sound to cover it.
+      final player = FakePlayer();
+      final warmed = <String>[];
+      final music = build(
+        player,
+        // A cold cache: nothing on disk, so every track streams.
+        resolveSource: (_) async => null,
+        warmSource: (url) async => warmed.add(url),
+      );
+      addTearDown(music.dispose);
+
+      music.claim(#cardA, 'event-1', [track('a'), track('b')]);
+
+      // Before the settle timer: the card is in focus, nothing has loaded.
+      expect(warmed, isEmpty,
+          reason: 'a download before the load is a download racing it');
+
+      await settle(t);
+
+      expect(player.isPlaying, isTrue);
+      expect(warmed, containsAll(<String>[
+        'https://cdn.test/a.mp3',
+        'https://cdn.test/b.mp3',
+      ]), reason: 'and afterwards it is kept, so a second visit is instant');
+    });
+
+    testWidgets('a track already on disk is not fetched again', (t) async {
+      // The whole reason the warm is a lookup-then-fetch rather than a
+      // download: re-paying a billed request for audio this device already
+      // holds, on every card advance, is the cost the cache exists to avoid.
+      final player = FakePlayer();
+      final warmed = <String>[];
+      final music = build(
+        player,
+        resolveSource: (url) async => 'file:///cache/${url.hashCode}.m4a',
+        warmSource: (url) async => warmed.add(url),
+      );
+      addTearDown(music.dispose);
+
+      music.claim(#cardA, 'event-1', [track('a')]);
+      await settle(t);
+
+      expect(player.isPlaying, isTrue);
+      expect(warmed, isEmpty,
+          reason: 'it played from the file — there was nothing to fetch');
     });
 
     testWidgets('a flick warms nothing, because nothing ever settles',
@@ -1094,10 +1150,7 @@ void _prefetchTests() {
       // timer the load does, so a card that never plays never warms.
       final player = FakePlayer();
       final asked = <String>[];
-      final music = build(player, resolveSource: (url) async {
-        asked.add(url);
-        return url;
-      });
+      final music = build(player, warmSource: (url) async => asked.add(url));
       addTearDown(music.dispose);
 
       for (var i = 0; i < 15; i++) {
@@ -1113,21 +1166,21 @@ void _prefetchTests() {
       await t.pumpAndSettle();
     });
 
-    testWidgets('an event with no soundtrack warms nothing', (t) async {
+    testWidgets('an event with no soundtrack warms nothing after it',
+        (t) async {
       final player = FakePlayer();
-      final asked = <String>[];
-      final music = build(player, resolveSource: (url) async {
-        asked.add(url);
-        return url;
-      });
+      final warmed = <String>[];
+      final music = build(player, warmSource: (url) async => warmed.add(url));
       addTearDown(music.dispose);
 
       music.claim(#cardA, 'event-1', [track('a')]);
       music.prefetchNext(const []);
       await settle(t);
 
-      expect(asked, ['https://cdn.test/a.mp3'],
-          reason: 'only the playing card, with nothing warmed after it');
+      // The playing card's own track is warmed — it is being streamed, and
+      // putting it on disk is what makes coming back to it instant — and
+      // nothing follows it.
+      expect(warmed, ['https://cdn.test/a.mp3']);
     });
 
     testWidgets('only the first track of a multi-track next card', (t) async {
@@ -1135,10 +1188,7 @@ void _prefetchTests() {
       // takes to fetch one once that card is the one playing.
       final player = FakePlayer();
       final asked = <String>[];
-      final music = build(player, resolveSource: (url) async {
-        asked.add(url);
-        return url;
-      });
+      final music = build(player, warmSource: (url) async => asked.add(url));
       addTearDown(music.dispose);
 
       music.claim(#cardA, 'event-1', [track('a')]);

@@ -105,9 +105,22 @@ class JustAudioFeedMusicPlayer implements FeedMusicPlayer {
           for (final url in urls) AudioSource.uri(_toUri(url)),
         ],
       ),
-      // Queued, not started. The controller decides when sound begins, and it
-      // has gates to check first.
-      preload: false,
+      // **Buffered now, not at `play()`.** Preloading is not playing: the
+      // controller still decides when sound begins, and it still has its
+      // gates to check first — this only starts filling the buffer while it
+      // does.
+      //
+      // It was false, which deferred *every* byte to the first `play()`. On a
+      // cold track that put the whole chain — DNS, our redirect to the signed
+      // URL, the connection, the first chunk — between the tap and the first
+      // note, with the card already on screen and visibly silent. A cached
+      // track was quick and an uncached one was not, which is exactly how the
+      // problem was described.
+      //
+      // The work has to happen either way; this is about when. Here it
+      // overlaps the seek and the volume ramp that follow, and `play()`
+      // becomes the instant thing it reads as.
+      preload: true,
     );
 
     // Recorded only once the source is actually set.
@@ -145,10 +158,11 @@ class JustAudioFeedMusicPlayer implements FeedMusicPlayer {
   @override
   Stream<Object> get errorStream => _player.playbackEventStream.transform(
         // `playbackEventStream` is where just_audio reports a source that
-        // would not load or decode. With `preload: false` nothing touches the
-        // network until `play()`, so this — not the `setAudioSource` above —
-        // is the only place a bad URL, a refused redirect or an unsupported
-        // codec surfaces.
+        // would not load or decode — a bad URL, a refused redirect, an
+        // unsupported codec. Now that the source preloads, `setAudioSource`
+        // can throw for the same reasons; [load] lets that through to the
+        // controller, which already treats a failed load as "no pill and no
+        // sound". This stays the place a failure *after* loading surfaces.
         //
         // The transform turns those errors into ordinary values and drops the
         // events themselves. Both halves matter: an error on a stream nobody

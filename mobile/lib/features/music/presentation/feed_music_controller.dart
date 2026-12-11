@@ -79,8 +79,10 @@ class FeedMusicController with WidgetsBindingObserver {
     Duration fadeDuration = const Duration(milliseconds: 200),
     Future<void> Function(bool muted)? persistMuted,
     Future<String?> Function(String streamUrl)? resolveSource,
+    Future<void> Function(String streamUrl)? warmSource,
   })  : _player = player ?? JustAudioFeedMusicPlayer(),
         _resolveSource = resolveSource ?? _defaultResolveSource,
+        _warmSource = warmSource ?? _defaultWarmSource,
         _settleDelay = settleDelay,
         _fadeDuration = fadeDuration,
         _persistMuted = persistMuted {
@@ -394,8 +396,14 @@ class FeedMusicController with WidgetsBindingObserver {
   /// not.
   ///
   /// A cache hit returns the local file and playback starts instantly. A miss
-  /// returns null — which the caller turns into the track's own URL — and
-  /// starts the download in the background for next time.
+  /// returns null, which the caller turns into the track's own URL.
+  ///
+  /// **A lookup, and nothing else.** It used to start the download here too,
+  /// which put a full-speed fetch of a track alongside the player's own
+  /// attempt to stream the very same bytes — two transfers competing for one
+  /// connection at the one moment that decides whether the card feels
+  /// instant. A four-track soundtrack made it five. The download still
+  /// happens; [_warmSource] does it, once there is sound to cover it.
   ///
   /// The order matters more than it looks. Fetching the file first and playing
   /// it afterwards is the obvious reading of "cache the audio", and it makes
@@ -405,17 +413,52 @@ class FeedMusicController with WidgetsBindingObserver {
   /// starts in a moment and the disk copy lands quietly behind it.
   static Future<String?> _defaultResolveSource(String streamUrl) async {
     final file = await cachedAudioFileIfPresent(streamUrl);
-    if (file == null) {
-      // Not held yet: stream it now, keep it for later.
-      unawaited(warmAudioCache(streamUrl));
-      return null;
-    }
+    if (file == null) return null;
     // `file.uri`, not `file.path`. A path is `/var/mobile/…`, and parsing that
     // as a URI gives one with no scheme at all — which AVPlayer rejects
     // outright as `-1002 unsupported URL`, so every cached track failed to play
     // on iOS while the download had worked perfectly. `File.uri` produces the
     // `file:///var/mobile/…` form the platform players expect.
     return file.uri.toString();
+  }
+
+  /// Put a track on disk for next time, if it is not there already.
+  ///
+  /// Injected alongside [_resolveSource] so a widget test can watch what gets
+  /// fetched without a network.
+  final Future<void> Function(String streamUrl) _warmSource;
+
+  /// The real one: look first, download only on a miss.
+  ///
+  /// The lookup is the point. Calling `downloadFile` straight out would
+  /// re-fetch — and re-pay for — audio this device already holds, on every
+  /// card advance, for exactly the popular tracks that recur across events:
+  /// the cost [JpergMusicCache] exists to avoid.
+  static Future<void> _defaultWarmSource(String streamUrl) async {
+    if (streamUrl.isEmpty) return;
+    if (await cachedAudioFileIfPresent(streamUrl) != null) return;
+    await warmAudioCache(streamUrl);
+  }
+
+  /// Fetch, in the background, whatever of this soundtrack is not on disk.
+  ///
+  /// **After the first note, never before it.** The same discipline
+  /// [_warmNextSoundtrack] follows, and for the same reason: a download
+  /// running against the player's own streaming of the same track is two
+  /// transfers racing for one connection, and the one that loses is the one
+  /// the viewer is waiting on.
+  void _warmCurrentSoundtrack(int generation, List<String> sources) {
+    if (_disposed || generation != _generation) return;
+    for (final source in sources) {
+      // Only the ones being streamed. A source that resolved to a `file://`
+      // URI is already held, and asking again would be a disk read for an
+      // answer we have.
+      if (source.startsWith('file:')) continue;
+      unawaited(_warmSource(source).then((_) {}, onError: (_) {
+        // Nothing waited on this. The track is playing from the network, and
+        // the next encounter simply tries again.
+      }));
+    }
   }
 
   Future<List<String>> _resolveSources(List<MusicTrack> tracks) async {
@@ -512,9 +555,12 @@ class FeedMusicController with WidgetsBindingObserver {
       _publish();
       _fadeTo(muted.value ? 0 : playbackVolume, generation);
 
-      // Only now: the card below's soundtrack, onto the disk, so arriving
-      // there is a cache hit rather than a redirect and a buffer. See
-      // [prefetchNext] for why it waits until this point.
+      // Only now, with sound already coming out, does anything else touch the
+      // network: whatever of *this* soundtrack is still being streamed, so a
+      // second visit is a cache hit, and then the card below's, so arriving
+      // there is one too. See [prefetchNext] for why both wait until this
+      // point.
+      _warmCurrentSoundtrack(generation, sources);
       _warmNextSoundtrack(generation);
     } catch (e) {
       // Music is decoration on a feed. A dead URL, an unplayable format or a
@@ -566,19 +612,12 @@ class FeedMusicController with WidgetsBindingObserver {
     final url = next.first.streamUrl;
     if (url.isEmpty) return;
 
-    // [_resolveSource] *is* the warm-up, which is why there is no second code
-    // path here. It returns the local file when this device already holds the
-    // track — no request, nothing billed — and on a miss returns null having
-    // started the download in the background. That is exactly "fetch it only
-    // if absent", already written down and already injectable for tests. The
-    // answer is discarded: nothing is going to play this yet.
-    //
-    // Calling `downloadFile` directly would have been the obvious thing and
-    // the wrong one: it fetches unconditionally, so it would re-pay a billed
-    // request for audio already on disk, on every card advance, for exactly
-    // the popular tracks that recur across events — the cost
-    // [JpergMusicCache] exists to avoid.
-    unawaited(_resolveSource(url).then((_) {}, onError: (_) {
+    // [_warmSource]: look first, fetch only on a miss. It used to be
+    // [_resolveSource], which did the same job as a side effect of answering
+    // a different question — fine while the two were one function, and wrong
+    // the moment resolving stopped downloading so that it could stay off the
+    // critical path.
+    unawaited(_warmSource(url).then((_) {}, onError: (_) {
       // A warm-up that fails has simply not helped. The card below streams it
       // on arrival, exactly as it did before this existed.
     }));
