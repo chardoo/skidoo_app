@@ -223,6 +223,37 @@ class AdsRepository {
 
   // ── Request board ─────────────────────────────────────────────────────────
 
+  /// One boosted request to deal into an album's photographs, or null.
+  ///
+  /// Null is the ordinary answer and means several things the caller cannot
+  /// tell apart and does not need to: the viewer is not a photographer,
+  /// nobody has a live boost, every boost has had its allowance today, or
+  /// the server's toss went the other way. The slot is simply empty.
+  ///
+  /// Never throws. A photograph screen must not fail because an advert
+  /// could not be fetched — see the catch below, which is the whole reason
+  /// this does not reuse [getRequests].
+  ///
+  /// [photographerId] is whose album is being looked at; the server keeps
+  /// their own requests out, because being offered a job by the person whose
+  /// photographs you are looking at reads as a bug.
+  Future<FeedRequestModel?> getSpotlightRequest({String? photographerId}) async {
+    try {
+      final resp = await _dio.get('/ads/requests/spotlight', queryParameters: {
+        if (photographerId != null && photographerId.isNotEmpty)
+          'photographer_id': photographerId,
+      });
+      final body = resp.data;
+      final data = body is Map ? body['data'] : null;
+      final raw = data is Map ? data['request'] : null;
+      if (raw is! Map) return null;
+      return FeedRequestModel.fromJson(raw.cast<String, dynamic>());
+    } catch (e) {
+      debugPrint('$_tag getSpotlightRequest ← $e');
+      return null;
+    }
+  }
+
   Future<List<FeedRequestModel>> getRequests({
     String? eventType,
     String? location,

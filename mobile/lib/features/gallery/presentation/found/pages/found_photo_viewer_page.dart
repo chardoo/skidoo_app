@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:jperg_app/features/ads/data/models/feed_request_model.dart';
+import 'package:jperg_app/features/ads/data/repositories/ads_repository.dart';
+import 'package:jperg_app/features/ads/presentation/widgets/feed_item_card.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:jperg_app/core/theme/app_spacing.dart';
 import 'package:jperg_app/core/theme/app_typography.dart';
@@ -34,6 +38,7 @@ class FoundPhotoViewerPage extends StatefulWidget {
     this.selection,
     this.onCheckout,
     this.onIndexChanged,
+    this.spotlight = false,
     this.title,
   });
 
@@ -80,6 +85,18 @@ class FoundPhotoViewerPage extends StatefulWidget {
   /// fetch the next page before the swiping reaches the end of what it has.
   final ValueChanged<int>? onIndexChanged;
 
+  /// Whether a boosted request may be dealt in among the photographs.
+  ///
+  /// **Off for every caller but "Explore event photos".** The other eleven
+  /// entry points are somebody's own purchases, a review of photos of them,
+  /// a profile — places where a job advert is an intrusion rather than a
+  /// placement. Browsing an album is the one of them where a photographer is
+  /// idly scrolling, which is the audience a boost is bought to reach.
+  ///
+  /// Not every opening shows one even here: the server tosses for it, and
+  /// answers with nothing most of the time. See `spotlight.py`.
+  final bool spotlight;
+
   @override
   State<FoundPhotoViewerPage> createState() => _FoundPhotoViewerPageState();
 }
@@ -112,6 +129,96 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
   /// swiped or scrubbed away from resets itself and clears this — see
   /// ZoomableArea.
   bool _zoomed = false;
+
+  // ── The boosted request dealt in among the photographs ────────────────────
+  //
+  // A boost buys reach, and the request board reaches photographers who were
+  // already looking for work. Somebody scrolling an album was not, which is
+  // what makes this slot worth buying — see `ads/app/services/spotlight.py`,
+  // which decides whether there is a card at all and which one.
+  //
+  // Null is the ordinary state and means the slot is empty. Most openings.
+
+  /// The request on offer, once the server has answered with one.
+  FeedRequestModel? _spot;
+
+  /// Which page it occupies. Meaningless while [_spot] is null.
+  int _spotSlide = -1;
+
+  /// Never the first page, and never the last.
+  ///
+  /// The reader has just tapped "Explore event photos" — the first thing they
+  /// see has to be a photograph, or the tap did not do what it said. And a
+  /// card at the very end is one most people never swipe to, which is reach
+  /// that was paid for and not delivered.
+  static const _spotEarliest = 2;
+  static const _spotLatest = 6;
+
+  /// How many photographs an album needs before one of these is dealt into it.
+  ///
+  /// "Among the photographs" needs photographs on both sides of it. In a
+  /// three-shot album the card is a third of what the reader came for.
+  static const _spotMinPhotos = 5;
+
+  bool get _onSpot => _spot != null && _index == _spotSlide;
+
+  /// Pages in the pager: the photographs, plus the card if there is one.
+  int get _slideCount => widget.photos.length + (_spot == null ? 0 : 1);
+
+  /// The photograph a page is showing.
+  ///
+  /// Everything above and below the pager — the counter, the meta bar, the
+  /// buy pill, the filmstrip — is about a photograph, and inserting a page
+  /// that is not one shifts every photograph after it by one. One accessor
+  /// rather than that arithmetic at each of them.
+  int _photoIndexOf(int slide) {
+    final shifted = (_spot != null && slide > _spotSlide) ? slide - 1 : slide;
+    return shifted.clamp(0, widget.photos.length - 1);
+  }
+
+  Photo get _photo => widget.photos[_photoIndexOf(_index)];
+
+  /// The page a photograph is on — [_photoIndexOf] the other way round, for
+  /// the filmstrip, which indexes photographs and has to navigate pages.
+  int _slideOfPhoto(int photoIndex) =>
+      (_spot != null && photoIndex >= _spotSlide) ? photoIndex + 1 : photoIndex;
+
+  Future<void> _loadSpotlight() async {
+    if (!widget.spotlight) return;
+    if (widget.photos.length < _spotMinPhotos) return;
+
+    final owner = widget.photos.first.userId;
+    final found = await AdsRepository()
+        .getSpotlightRequest(photographerId: owner.isEmpty ? null : owner);
+    if (!mounted || found == null) return;
+
+    // Where it lands is this client's to pick, because only this client knows
+    // how many photographs there are to land among — and random, so a reader
+    // opening two albums does not meet it in the same place twice.
+    //
+    // **Always ahead of where they are standing.** "Explore event photos"
+    // opens on the photograph that was on screen, which may be the ninth, and
+    // a page inserted behind the reader would slide the one under their thumb
+    // sideways as it arrived. Ahead of them it is a card they swipe into,
+    // which is what being dealt into a scroll means.
+    final earliest = math.max(_spotEarliest, _index + 1);
+    final latest = math.min(_spotLatest + _index, widget.photos.length - 1);
+    if (latest < earliest) return;
+    final slide = earliest + math.Random().nextInt(latest - earliest + 1);
+
+    setState(() {
+      _spot = found;
+      _spotSlide = slide;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Unawaited: the photographs are what the reader came for and must not
+    // wait on an advert. The card appears mid-scroll if it appears at all.
+    unawaited(_loadSpotlight());
+  }
 
   @override
   void didUpdateWidget(FoundPhotoViewerPage old) {
@@ -207,7 +314,7 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
   void _answerReview({required bool mine}) {
     final selection = widget.selection;
     if (selection == null) return;
-    final photo = widget.photos[_index];
+    final photo = _photo;
 
     if (selection.isSelected(photo.id) != mine) selection.toggle(photo.id);
 
@@ -223,6 +330,10 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
     final total = widget.photos.length;
     final selection = widget.selection;
+    // Which photograph the chrome is about. On the spotlight page there is
+    // none, and the parts that name one are hidden rather than shown about
+    // whichever photograph happens to be next to the card.
+    final photoIndex = _photoIndexOf(_index);
 
     final page = Scaffold(
       backgroundColor: ext.homeBackground,
@@ -230,17 +341,18 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
         child: Column(
           children: [
             _ViewerTopBar(
-              index: _index,
+              index: photoIndex,
               total: total,
-              pictureId: widget.photos[_index].id,
+              pictureId: widget.photos[photoIndex].id,
               title: widget.title,
             ),
             // Review mode only: recognition proposed this photo and the person
             // is confirming it. Above the image, not over it — the answer
             // depends on seeing the whole frame.
             if (selection != null &&
+                !_onSpot &&
                 selection.reviewMode &&
-                widget.photos[_index].isPendingReview) ...[
+                widget.photos[photoIndex].isPendingReview) ...[
               SizedBox(height: AppSpacing.sm.h),
               FoundReviewPrompt(
                 onYes: () => _answerReview(mine: true),
@@ -253,9 +365,12 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
               SizedBox(height: AppSpacing.lg.h),
               FoundPhotoFilmstrip(
                 photos: widget.photos,
-                activeIndex: _index,
-                onTap: _goTo,
-                onScrub: _scrubTo,
+                // The strip is photographs, so it marks a photograph. The
+                // card is not in it and tapping a thumbnail goes to that
+                // photograph's page, card or no card.
+                activeIndex: photoIndex,
+                onTap: (i) => _goTo(_slideOfPhoto(i)),
+                onScrub: (i) => _scrubTo(_slideOfPhoto(i)),
               ),
             ],
             // Present in every flow now, not only when an album handed one
@@ -294,7 +409,7 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
   /// available so a tall portrait fills the screen instead of overflowing,
   /// without this having to know what the top bar and filmstrip cost.
   Widget _buildMedia(int total) {
-    final photo = widget.photos[_index];
+    final photo = _photo;
 
     return Expanded(
       child: Center(
@@ -317,16 +432,25 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
                   height: math.min(natural, constraints.maxHeight),
                   child: PageView.builder(
                     controller: _pageCtrl,
-                    itemCount: total,
+                    itemCount: _slideCount,
                     physics:
                         _zoomed ? const NeverScrollableScrollPhysics() : null,
                     onPageChanged: (i) {
                       setState(() => _index = i);
                       widget.onIndexChanged?.call(i);
                     },
-                    itemBuilder: (_, i) => FoundPhotoStage(
-                      key: ValueKey('stage_${widget.photos[i].id}'),
-                      photo: widget.photos[i],
+                    itemBuilder: (_, i) {
+                      // The one page that is not a photograph. Its own card,
+                      // with none of the photo chrome — a Buy pill or a
+                      // like on a job advert would be the wrong verb on the
+                      // wrong thing.
+                      if (_spot != null && i == _spotSlide) {
+                        return _SpotlightSlide(request: _spot!);
+                      }
+                      final slidePhoto = widget.photos[_photoIndexOf(i)];
+                      return FoundPhotoStage(
+                      key: ValueKey('stage_${slidePhoto.id}'),
+                      photo: slidePhoto,
                       isActive: i == _index,
                       showSocialActions: widget.showSocialActions,
                       purchaseGated: widget.purchaseGated,
@@ -336,10 +460,15 @@ class _FoundPhotoViewerPageState extends State<FoundPhotoViewerPage> {
                       selection: _selection,
                       // Only when the bar has taken the title — otherwise the
                       // counter is still up there and two would disagree.
-                      counter:
-                          widget.title == null ? null : '${i + 1} of $total',
+                      // Photographs, counted as photographs: the card is
+                      // not one of them and "4 of 13" must not become "4 of
+                      // 14" because an advert was dealt in.
+                      counter: widget.title == null
+                          ? null
+                          : '${_photoIndexOf(i) + 1} of $total',
                       onZoomChanged: _setZoomed,
-                    ),
+                      );
+                    },
                   ),
                 ),
               );
@@ -502,6 +631,34 @@ class _ViewerTopBar extends StatelessWidget {
             ),
           )
         ],
+      ),
+    );
+  }
+}
+
+
+/// The one page in an album that is not a photograph.
+///
+/// A boosted request, dealt in among the photographs somebody is scrolling.
+/// The board reaches photographers who went looking for work; this reaches
+/// one who did not, which is the reach a boost is bought for.
+///
+/// Drawn with [FeedItemCard] — the same card the two feeds use for a
+/// request, so a job looks like a job wherever it is met, and there is one
+/// place to change how one reads. Scrollable because a request with a long
+/// brief is taller than a photograph's slot, and the pager gives each page
+/// exactly the photograph's height.
+class _SpotlightSlide extends StatelessWidget {
+  const _SpotlightSlide({required this.request});
+
+  final FeedRequestModel request;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: FeedItemCard(
+        key: ValueKey('spotlight_${request.id}'),
+        data: FeedItemData.fromRequest(request),
       ),
     );
   }

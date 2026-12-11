@@ -44,6 +44,15 @@ void openEventPhotos(
       // the bar says which event these belong to, and the counter moves onto
       // the photo as a pill.
       title: event.eventName,
+      // **The one entry point that offers a boosted request.** Somebody
+      // browsing an album is a photographer with a minute to spare, which is
+      // the audience a boost is bought to reach — unlike the viewer's other
+      // callers, which are a person's own purchases, a review of photographs
+      // of them, or a profile, where a job advert is an intrusion.
+      //
+      // Most openings show nothing: the server tosses for it. See
+      // `ads/app/services/spotlight.py`.
+      spotlight: true,
     ),
   ));
 }
