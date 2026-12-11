@@ -29,6 +29,7 @@ class OnboardingSlideView extends StatelessWidget {
         Expanded(
           child: OnboardingHeroSection(
             image: slide.image,
+            slot: slide.slot,
             fallbackIcon: slide.fallbackIcon,
             slideCount: slideCount,
             activeIndex: activeIndex,

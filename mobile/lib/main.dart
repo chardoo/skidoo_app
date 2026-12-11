@@ -8,6 +8,7 @@ import 'package:jperg_app/app.dart';
 import 'package:jperg_app/core/cache/platform_http_client.dart';
 import 'package:jperg_app/core/startup/launch_prefetch.dart';
 import 'package:jperg_app/core/logging/log_redaction.dart';
+import 'package:jperg_app/core/branding/site_images.dart';
 import 'package:jperg_app/core/di/service_locator.dart';
 // Temporarily disabled for presentation screenshots — re-enable with the call below.
 // import 'package:jperg_app/core/security/screenshot_guard.dart';
@@ -94,6 +95,10 @@ void main() async {
   Future.wait([
     sl<AppConfigRepository>().fetch(),
     sl<AppConfigRepository>().fetchRates(),
+    // The welcome screens are the first thing a cold start draws, so this
+    // races them — which is why the hero listens for the answer rather than
+    // reading it once. The bundled artwork holds the frame meanwhile.
+    sl<SiteImages>().fetch(),
   ]).ignore();
 
   // And again on every return to the foreground, so a flag thrown on the admin

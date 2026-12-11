@@ -8,6 +8,7 @@ import 'package:jperg_app/features/gallery/presentation/found/found_feed.dart';
 import 'package:jperg_app/features/home/presentation/pages/home_navigation_page.dart';
 import 'package:jperg_app/features/home/presentation/pages/home_page.dart';
 import 'package:jperg_app/api/dio_client_service.dart';
+import 'package:jperg_app/core/branding/site_images.dart';
 import 'package:jperg_app/features/chat/data/datasources/chat_key_datasource.dart';
 import 'package:jperg_app/features/discovery/data/datasources/client_saved_data_source.dart';
 import 'package:jperg_app/core/navigation/feed_chrome.dart';
@@ -710,4 +711,7 @@ Future<void> setupServiceLocator() async {
 
   // ── Super admin app config ────────────────────────────────────────────────
   sl.registerSingleton<AppConfigRepository>(AppConfigRepository(sl<Api>()));
+  // The photographs an admin may replace — the welcome screens today. Reads
+  // the same registry the website does; see lib/core/branding/site_images.dart.
+  sl.registerSingleton<SiteImages>(SiteImages(sl<Api>()));
 }
