@@ -114,7 +114,14 @@ class FollowingFeedState extends State<FollowingFeed> {
 
   /// Whether the user followed anyone as far as this session knows. Compared
   /// against the live set to spot the moment the last follow is undone.
-  bool _hadFollows = FollowRepository.followedIds.isNotEmpty;
+  /// Who was followed last time this feed looked.
+  ///
+  /// The *set*, not a count or a flag. Following one creator and unfollowing
+  /// another between two notifications leaves the count identical and the
+  /// feed completely different, and a flag cannot tell "nobody" from
+  /// "somebody new" at all — which is what left this tab showing an empty
+  /// state after the follow that was meant to fill it.
+  Set<String> _followedWhenLoaded = Set.of(FollowRepository.followedIds);
 
   static const _initialLimit = 8;
   static const _pageLimit = 20;
@@ -233,17 +240,56 @@ class FollowingFeedState extends State<FollowingFeed> {
   /// Only the transition *to* empty acts. Following someone must not swap the
   /// view out from under a user working down a list of suggestions, and an
   /// empty set at startup means "nothing seeded yet", not "follows nobody".
+  /// Follow somebody, and their posts are here — without closing the app.
+  ///
+  /// This used to answer one question: did the last follow just go, leaving
+  /// nobody? It cleared the feed for that and ignored every other change. So
+  /// the case the tab exists for — opening it with no follows, tapping
+  /// Follow on a suggested creator, and expecting to see their work —
+  /// did nothing at all, and the only way to the posts was to restart the
+  /// app. Following a second creator while already following one was the
+  /// same: their posts appeared whenever the feed happened to be rebuilt.
+  ///
+  /// Three outcomes now, and the middle one is the fix:
+  ///
+  ///   * **nobody left** — clear, without a request. The empty state is the
+  ///     answer and asking the server for the posts of nobody is a round
+  ///     trip whose result we already know.
+  ///   * **somebody new** — fetch. Their posts are not in what is on screen
+  ///     and cannot be filtered into it.
+  ///   * **only departures** — drop theirs from what is already here. The
+  ///     rest of the feed is still correct, and refetching would throw away
+  ///     a scroll position to replace a list with most of itself.
   void _onFollowedChanged() {
-    final hasFollows = FollowRepository.followedIds.isNotEmpty;
-    if (_hadFollows && !hasFollows && mounted) {
+    if (!mounted) return;
+
+    final now = Set.of(FollowRepository.followedIds);
+    final gained = now.difference(_followedWhenLoaded);
+    final lost = _followedWhenLoaded.difference(now);
+    if (gained.isEmpty && lost.isEmpty) return;
+    _followedWhenLoaded = now;
+
+    if (now.isEmpty) {
       setState(() {
         _events = [];
         _hasMore = false;
         _loading = false;
         _error = null;
       });
+      return;
     }
-    _hadFollows = hasFollows;
+
+    if (gained.isNotEmpty) {
+      _load();
+      return;
+    }
+
+    // Only unfollows. Whoever is gone takes their posts with them.
+    setState(() {
+      _events = _events
+          .where((e) => !lost.contains(e.photographerId))
+          .toList(growable: false);
+    });
   }
 
   Future<void> _load({bool userInitiated = false}) async {

@@ -9,11 +9,14 @@ import 'package:jperg_app/features/follow/presentation/widgets/following_empty_s
 import 'package:jperg_app/features/follow/presentation/widgets/following_feed.dart';
 import 'package:jperg_app/models/event_discovery/event_discovery.dart';
 
-EventDiscovery event(String id) => EventDiscovery(
+EventDiscovery event(String id, {String creator = 'c1'}) => EventDiscovery(
       id: id,
       eventName: 'Event $id',
-      photographerName: 'Creator',
-      photographerId: 'c1',
+      photographerName: 'Creator $creator',
+      // Whose post it is, which the feed now reads: unfollowing somebody
+      // takes their posts with them. It used to be ignored, so every fixture
+      // here could say `c1` and mean "somebody".
+      photographerId: creator,
       pictures: const [],
     );
 
@@ -77,10 +80,15 @@ void main() {
       (t) async {
     FollowRepository.seedFollowed(['c1', 'c2']);
 
-    await t.pumpWidget(host(feed: [event('e1'), event('e2')]));
+    // One post each, because that is what the assertion is about: c1's goes
+    // and c2's stays. Both posts belonging to c1 would make "the feed is
+    // left alone" mean "a post by somebody no longer followed is still
+    // shown", which is the opposite of the rule.
+    await t.pumpWidget(
+        host(feed: [event('e1'), event('e2', creator: 'c2')]));
     await t.pumpAndSettle();
 
-    // One down, one to go — their posts are still the feed.
+    // One down, one to go — the other's posts are still the feed.
     FollowRepository.debugSetFollowed(['c2']);
     await t.pumpAndSettle();
 
