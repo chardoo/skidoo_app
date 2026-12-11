@@ -2,7 +2,20 @@ name: jperg_app
 description: A new Flutter project.
 publish_to: 'none'
 
-version: 1.0.1+63
+# The App Store rejects a build whose CFBundleShortVersionString is not above
+# the last approved one, so this has to lead what is published rather than
+# follow it. 1.1.2 is live (released 2026-12-10); this is the next train.
+#
+# **It had drifted badly behind.** The store was on 1.1.2 while this file
+# still said 1.0.1 — 1.1.2 was archived with the version set somewhere other
+# than here, probably `--build-name` or Xcode, so the number Apple knows and
+# the number in the repository stopped being the same fact. An upload from a
+# clean checkout then failed on a train Apple had already closed. Bump it
+# here and let the build read it, or this happens again.
+#
+# The build number is a fresh count for a fresh train: Apple requires it to
+# be unique within a version string, not across all of them.
+version: 1.1.3+64
 
 environment:
   sdk: '>=3.1.2 <4.0.0'
