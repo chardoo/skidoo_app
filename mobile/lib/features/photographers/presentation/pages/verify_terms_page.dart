@@ -57,9 +57,7 @@ class _VerifyTermsPageState extends State<VerifyTermsPage> {
   bool _acceptedPayoutPolicy = false;
 
   bool get _canContinue =>
-      _acceptedTerms &&
-      _confirmedUploadRights &&
-      _acceptedPayoutPolicy;
+      _acceptedTerms && _confirmedUploadRights && _acceptedPayoutPolicy;
 
   /// The wizard's own step-two behaviour, run once the form's submission was
   /// accepted. The details themselves are [VerificationForm]'s business — this
@@ -136,8 +134,8 @@ class _VerifyTermsPageState extends State<VerifyTermsPage> {
               onChanged: (v) => setState(() => _acceptedTerms = v),
               children: [
                 const TextSpan(text: 'I agree to the '),
-                _link(ext, 'Photographer Terms of Service',
-                    LegalLinks.openTerms),
+                _link(
+                    ext, 'Photographer Terms of Service', LegalLinks.openTerms),
                 const TextSpan(
                   text: ', including image licensing and content standards.',
                 ),
@@ -194,9 +192,7 @@ class _VerifyTermsPageState extends State<VerifyTermsPage> {
         elevation: 0,
         leading: const AppBackButton(),
         title: Text(
-          widget.entry.isSetup
-              ? 'Become a Creator'
-              : 'Verify and accept terms',
+          widget.entry.isSetup ? 'Become a Creator' : 'Verify and accept terms',
           style: TextStyle(
               color: ext.greetingColor,
               fontFamily: AppTypography.displayFontFamily,

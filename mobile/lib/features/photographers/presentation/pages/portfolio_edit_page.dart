@@ -256,9 +256,8 @@ class _PortfolioEditPageState extends State<PortfolioEditPage> {
             fullWidth: true,
             isLoading: _saving,
             onPressed: (_data?.meetsMinimumSamples ?? false) ? _save : null,
-            label: widget.entry.isSetup || _isFirstTimeSetup
-                ? 'Continue'
-                : 'Save',
+            label:
+                widget.entry.isSetup || _isFirstTimeSetup ? 'Continue' : 'Save',
           ),
           SizedBox(height: AppSpacing.md.h),
         ],
@@ -302,7 +301,7 @@ class _PortfolioEditPageState extends State<PortfolioEditPage> {
             ),
             if (_verifiedByAdmin) ...[
               SizedBox(width: 6.w),
-              const VerifiedBadge(size: 18),
+              const VerifiedBadge(),
             ],
           ],
         ),

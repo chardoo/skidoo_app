@@ -96,6 +96,18 @@ class VerificationBadge {
     }
   }
 
+  /// Whether this glyph is already a badge shape, or a plain pictogram that
+  /// needs a ground under it.
+  ///
+  /// `Icons.verified_rounded` is the scalloped seal everybody recognises: the
+  /// colour is the shape and the tick is knocked out of it, so it reads as a
+  /// badge on its own. Every other mark in [glyphFor] is an ordinary
+  /// pictogram — a camera, a star, a briefcase — and drawn bare it reads as a
+  /// stray icon that happens to sit after a name rather than as a claim the
+  /// platform is making. Those get the circle; see `VerifiedBadge`.
+  static bool isSelfContained(String? icon) =>
+      icon == null || icon == 'check';
+
   /// This build's colour for a colour name, resolved against the ground.
   ///
   /// `accent` is the brand green and is the only one that changes with the

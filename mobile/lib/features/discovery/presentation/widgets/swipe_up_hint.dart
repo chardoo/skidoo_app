@@ -134,9 +134,8 @@ class _Chevron extends StatelessWidget {
         final eased = Curves.easeOut.transform(t);
         // Fade in over the first fifth, hold, then fade out — a chevron that
         // simply appeared at full opacity would flicker on each repeat.
-        final opacity = t < 0.2
-            ? t / 0.2
-            : (1.0 - ((t - 0.2) / 0.8)).clamp(0.0, 1.0);
+        final opacity =
+            t < 0.2 ? t / 0.2 : (1.0 - ((t - 0.2) / 0.8)).clamp(0.0, 1.0);
 
         return Transform.translate(
           offset: Offset(0, (1 - eased) * 10.h),

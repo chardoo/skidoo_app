@@ -149,7 +149,6 @@ class _PremiumRulesPageState extends State<PremiumRulesPage> {
             children: [
               _Hero(ext: ext, terms: terms, status: status),
               SizedBox(height: AppSpacing.xxl.h),
-
               _Rule(
                 ext: ext,
                 icon: Icons.schedule_rounded,
@@ -198,7 +197,6 @@ class _PremiumRulesPageState extends State<PremiumRulesPage> {
                     'photographer. The faster you turn work round, the higher '
                     'it goes.',
               ),
-
               SizedBox(height: AppSpacing.lg.h),
               Text(
                 'Leaving the tier yourself also carries the '

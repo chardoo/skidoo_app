@@ -4,7 +4,8 @@ import 'package:jperg_app/core/theme/app_theme_extension.dart';
 import 'package:jperg_app/core/theme/app_spacing.dart';
 
 class PhotographerInfoRow extends StatelessWidget {
-  const PhotographerInfoRow({super.key, required this.icon, required this.text, required this.ext});
+  const PhotographerInfoRow(
+      {super.key, required this.icon, required this.text, required this.ext});
 
   final IconData icon;
   final String text;

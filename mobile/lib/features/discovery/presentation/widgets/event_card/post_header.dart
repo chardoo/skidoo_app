@@ -122,7 +122,6 @@ class PostHeader extends StatelessWidget {
                       if (event.photographerVerified) ...[
                         SizedBox(width: 4.w),
                         VerifiedBadge(
-                          size: 14,
                           onImage: onImage,
                           category: event.photographerVerificationCategory,
                         ),

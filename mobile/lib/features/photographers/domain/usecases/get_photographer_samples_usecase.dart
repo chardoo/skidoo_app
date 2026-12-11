@@ -42,5 +42,6 @@ class DeleteSampleUseCase {
     required String sampleId,
     required String photographerId,
   }) =>
-      _repository.deleteSample(sampleId: sampleId, photographerId: photographerId);
+      _repository.deleteSample(
+          sampleId: sampleId, photographerId: photographerId);
 }

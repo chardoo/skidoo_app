@@ -117,11 +117,11 @@ class PhotographerRemoteDataSourceImpl implements PhotographerRemoteDataSource {
     required List<XFile> files,
   }) async {
     try {
-      final multiparts = await Future.wait(files.map((f) async =>
-          dio.MultipartFile.fromBytes(
-            await f.readAsBytes(),
-            filename: f.name,
-          )));
+      final multiparts =
+          await Future.wait(files.map((f) async => dio.MultipartFile.fromBytes(
+                await f.readAsBytes(),
+                filename: f.name,
+              )));
       final formData = dio.FormData.fromMap({
         'userId': photographerId,
         'files': multiparts,

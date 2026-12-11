@@ -6,15 +6,16 @@ import 'package:jperg_app/core/widgets/jperg_image.dart';
 import 'package:jperg_app/core/utils/avatar_initial.dart';
 
 class PhotographerProfileHeader extends StatelessWidget {
-  const PhotographerProfileHeader({super.key, required this.photographer, required this.ext});
+  const PhotographerProfileHeader(
+      {super.key, required this.photographer, required this.ext});
 
   final PhotographerModel photographer;
   final AppThemeExtension ext;
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = photographer.imageUrl != null &&
-        photographer.imageUrl!.isNotEmpty;
+    final hasImage =
+        photographer.imageUrl != null && photographer.imageUrl!.isNotEmpty;
     final initial = avatarInitial(photographer.name);
 
     return Stack(
@@ -66,7 +67,10 @@ class PhotographerProfileHeader extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [ext.accentGold, ext.accentGold.withValues(alpha: 0.6)],
+                  colors: [
+                    ext.accentGold,
+                    ext.accentGold.withValues(alpha: 0.6)
+                  ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),

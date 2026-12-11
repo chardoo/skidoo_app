@@ -245,8 +245,8 @@ class _CreatorProfilePageState extends State<CreatorProfilePage> {
   /// count where it was reads as a tap that did not land.
   void _onFollowChanged(bool following) {
     if (!mounted) return;
-    setState(() => _p =
-        _p.withFollowerCount(_p.followerCount + (following ? 1 : -1)));
+    setState(() =>
+        _p = _p.withFollowerCount(_p.followerCount + (following ? 1 : -1)));
   }
 
   /// The follow service owns this number, not the profile payload.
@@ -655,7 +655,6 @@ class _IdentityRow extends StatelessWidget {
                     if (profile.verified) ...[
                       SizedBox(width: 4.w),
                       VerifiedBadge(
-                        size: 15,
                         category: profile.verificationCategory,
                       ),
                     ],
@@ -680,7 +679,6 @@ class _IdentityRow extends StatelessWidget {
     );
   }
 }
-
 
 // ── Tabs and their contents ──────────────────────────────────────────────────
 

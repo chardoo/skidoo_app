@@ -1326,7 +1326,6 @@ class _FullBleedEventCardState extends State<FullBleedEventCard>
                                 if (event.photographerVerified) ...[
                                   SizedBox(width: 4.w),
                                   VerifiedBadge(
-                                    size: 14,
                                     onImage: true,
                                     category:
                                         event.photographerVerificationCategory,

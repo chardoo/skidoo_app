@@ -88,8 +88,7 @@ class FollowEntry {
           : null,
       notify: json['notify'] is bool ? json['notify'] as bool : null,
       followedAt: parsedAt,
-      isVerified:
-          json['verified_by_admin'] == true || json['verified'] == true,
+      isVerified: json['verified_by_admin'] == true || json['verified'] == true,
       verificationCategory: json['verification']?.toString(),
     );
   }
@@ -194,8 +193,7 @@ class SuggestedPhotographer {
       matchScore: (json['match_score'] as num?)?.toDouble(),
       profileUrl: rawUrl is String && rawUrl.isNotEmpty ? rawUrl : null,
       category: _categoryOf(json),
-      isVerified:
-          json['verified_by_admin'] == true || json['verified'] == true,
+      isVerified: json['verified_by_admin'] == true || json['verified'] == true,
       verificationCategory: json['verification']?.toString(),
     );
   }
@@ -366,8 +364,7 @@ class FollowRepository {
         '/client/photographers/suggested',
         queryParameters: {'limit': limit},
       );
-      debugPrint(
-          '$_tag getSuggestedPhotographers ← status=${resp.statusCode}');
+      debugPrint('$_tag getSuggestedPhotographers ← status=${resp.statusCode}');
       final raw = resp.data;
       final List<dynamic> list;
       if (raw is List) {
@@ -407,7 +404,8 @@ class FollowRepository {
   /// PATCH /follow/photographer/{id}/notify?notify={value}
   Future<void> setNotify(String photographerId, {required bool notify}) async {
     if (photographerId.isEmpty) return;
-    debugPrint('$_tag setNotify → photographerId=$photographerId notify=$notify');
+    debugPrint(
+        '$_tag setNotify → photographerId=$photographerId notify=$notify');
     try {
       final resp = await _dio.patch(
         '/follow/photographer/$photographerId/notify',
@@ -476,7 +474,8 @@ class FollowRepository {
         body = {};
       }
 
-      final list = body['data'] is List ? body['data'] as List<dynamic> : const [];
+      final list =
+          body['data'] is List ? body['data'] as List<dynamic> : const [];
       final entries = <FollowEntry>[];
       for (final item in list) {
         if (item is Map<String, dynamic>) {

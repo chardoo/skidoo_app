@@ -68,8 +68,34 @@ class VerifiedBadge extends StatelessWidget {
   /// frame.
   final bool onImage;
 
-  /// The default glyph size, in sp. Matches the name line it usually sits on.
-  static const double defaultSize = 16;
+  /// The badge's overall size, in sp — the seal's width, or the diameter of
+  /// the disc a category mark sits in.
+  ///
+  /// 18 rather than 16. At 16 the disc is barely wider than the capital
+  /// letters beside it and the glyph inside has nowhere to go, so a camera
+  /// or a briefcase reads as a smudge; the seal got away with it because its
+  /// shape is recognisable at any size. Two points is the difference between
+  /// a mark you can identify at a glance and one you have to look at.
+  static const double defaultSize = 18;
+
+  /// How much of the disc the glyph occupies.
+  ///
+  /// Material icons already carry their own padding, so a glyph drawn at the
+  /// full diameter touches the edges and the disc stops reading as a disc.
+  /// Two thirds leaves a ring of colour around it, which is what makes the
+  /// thing look like a badge rather than a coloured square with a hole.
+  static const double _glyphRatio = 0.64;
+
+  /// The shadow a badge carries over a photograph.
+  ///
+  /// The same pair the name beside it uses, so the two sit on one plane. On
+  /// the disc it goes under the whole shape rather than on the glyph: a
+  /// shadow on a white glyph already surrounded by colour does nothing
+  /// except muddy it.
+  static const List<Shadow> _shadows = [
+    Shadow(blurRadius: 12, color: Colors.black87),
+    Shadow(blurRadius: 4, color: Colors.black54),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -80,24 +106,61 @@ class VerifiedBadge extends StatelessWidget {
           category: category,
         ) ??
         VerificationBadge.fallback;
+
+    // Over a photo the ground is the photo, not the page, so the shade is the
+    // dark-ground one — the same green the name beside it is drawn against in
+    // both themes. Only the brand accent moves with the ground; a category
+    // given its own colour keeps it, which is what makes the mark
+    // recognisable wherever it appears.
+    final color =
+        VerificationBadge.colorFor(badge.color, ext, onImage: onImage);
+    final extent = (size ?? defaultSize).sp;
+    final glyph = VerificationBadge.glyphFor(badge.icon);
+
     return Semantics(
       label: semanticLabel ?? badge.label,
-      child: Icon(
-        VerificationBadge.glyphFor(badge.icon),
-        size: (size ?? defaultSize).sp,
-        // Over a photo the ground is the photo, not the page, so the shade is
-        // the dark-ground one — the same green the name beside it is drawn
-        // against in both themes. Only the brand accent moves with the
-        // ground; a category given its own colour keeps it, which is what
-        // makes the mark recognisable wherever it appears.
-        color: VerificationBadge.colorFor(badge.color, ext, onImage: onImage),
-        shadows: onImage
-            ? const [
-                Shadow(blurRadius: 12, color: Colors.black87),
-                Shadow(blurRadius: 4, color: Colors.black54),
-              ]
-            : null,
-      ),
+      child: VerificationBadge.isSelfContained(badge.icon)
+          // The seal is its own container: the colour is the shape and the
+          // tick is knocked out of it. Putting that inside a disc would be a
+          // badge drawn on top of a badge.
+          ? Icon(
+              glyph,
+              size: extent,
+              color: color,
+              shadows: onImage ? _shadows : null,
+            )
+          // Everything else is an ordinary pictogram, and bare it reads as a
+          // stray icon sitting after a name rather than as a claim the
+          // platform is making. The colour becomes the ground and the glyph
+          // rests in it, so every category mark carries the same weight as
+          // the seal.
+          : Container(
+              width: extent,
+              height: extent,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                boxShadow: onImage
+                    ? [
+                        for (final shadow in _shadows)
+                          BoxShadow(
+                            color: shadow.color,
+                            blurRadius: shadow.blurRadius,
+                          ),
+                      ]
+                    : null,
+              ),
+              child: Icon(
+                glyph,
+                size: extent * _glyphRatio,
+                // White on every one of them. The colours in [colorFor] are
+                // all mid-dark enough to carry it, and a glyph that changed
+                // shade per category would make the set look like marks from
+                // different systems.
+                color: Colors.white,
+              ),
+            ),
     );
   }
 }

@@ -199,7 +199,8 @@ class PremiumService {
   /// judged on before the judgement, not after it.
   Future<List<PremiumDeliveryRow>> history() => _wrap(() async {
         final res = await _api.dio.get('/photographer/premium/history');
-        final rows = (res.data as Map<String, dynamic>)['data'] as List<dynamic>;
+        final rows =
+            (res.data as Map<String, dynamic>)['data'] as List<dynamic>;
         return rows
             .map((r) => PremiumDeliveryRow.fromJson(r as Map<String, dynamic>))
             .toList();

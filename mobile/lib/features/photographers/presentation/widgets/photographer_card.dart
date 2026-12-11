@@ -63,7 +63,6 @@ class PhotographerCard extends StatelessWidget {
                           if (photographer.verified) ...[
                             SizedBox(width: 4.w),
                             VerifiedBadge(
-                              size: 14,
                               category: photographer.verificationCategory,
                             ),
                           ],
@@ -115,8 +114,7 @@ class PhotographerGridCard extends StatelessWidget {
     final ext = Theme.of(context).extension<AppThemeExtension>()!;
     final hasImage =
         photographer.imageUrl != null && photographer.imageUrl!.isNotEmpty;
-    final initial =
-        avatarInitial(photographer.name);
+    final initial = avatarInitial(photographer.name);
 
     return Semantics(
         button: true,
@@ -242,8 +240,7 @@ class _PhotographerAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasImage =
         photographer.imageUrl != null && photographer.imageUrl!.isNotEmpty;
-    final initial =
-        avatarInitial(photographer.name);
+    final initial = avatarInitial(photographer.name);
 
     if (hasImage) {
       return CircleAvatar(

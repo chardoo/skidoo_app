@@ -3,7 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:jperg_app/core/theme/app_theme_extension.dart';
 
 class PhotographerRatingRow extends StatelessWidget {
-  const PhotographerRatingRow({super.key, required this.rating, required this.ext});
+  const PhotographerRatingRow(
+      {super.key, required this.rating, required this.ext});
   final double? rating;
   final AppThemeExtension ext;
 

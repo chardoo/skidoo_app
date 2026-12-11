@@ -182,5 +182,4 @@ class PhotographerRepositoryImpl implements PhotographerRepository {
       throw ServerException('Error uploading studio image: $e');
     }
   }
-
 }

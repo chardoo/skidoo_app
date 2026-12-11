@@ -176,7 +176,6 @@ class _PhotographerTapTarget extends StatelessWidget {
                   if (photo.photographerVerified) ...[
                     SizedBox(width: 4.w),
                     VerifiedBadge(
-                      size: 14,
                       onImage: true,
                       category: photo.photographerVerificationCategory,
                     ),

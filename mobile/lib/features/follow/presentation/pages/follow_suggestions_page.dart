@@ -141,7 +141,8 @@ class _FollowSuggestionsPageState extends State<FollowSuggestionsPage> {
           if (i > 0) SizedBox(height: AppSpacing.md.h),
           _SuggestionCard(
             suggestion: _suggestions[i],
-            following: FollowRepository.followedIds.contains(_suggestions[i].id),
+            following:
+                FollowRepository.followedIds.contains(_suggestions[i].id),
             pending: _pending.contains(_suggestions[i].id),
             onToggle: () => _toggleFollow(_suggestions[i].id),
             onOpenProfile: () => _openProfile(_suggestions[i]),

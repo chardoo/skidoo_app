@@ -206,4 +206,3 @@ class _FrostedCapsule extends StatelessWidget {
     );
   }
 }
-

@@ -521,195 +521,199 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
       body: _loading
           ? Center(child: CircularProgressIndicator(color: ext.accentGold))
           : ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg.w,
-          AppSpacing.md.h,
-          AppSpacing.lg.w,
-          AppSpacing.xxl.h,
-        ),
-        children: [
-          Text(
-            '${widget.requestTitle} Review',
-            style: TextStyle(
-              color: ext.greetingColor,
-              fontSize: 15.sp,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          SizedBox(height: AppSpacing.md.h),
-          // Said once, at the top, where somebody reads it before filling
-          // anything in — not as a snackbar after they have.
-          if (_alreadyReviewed) ...[
-            Container(
-              padding: EdgeInsets.all(AppSpacing.md.w),
-              decoration: BoxDecoration(
-                color: ext.accentGold.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(AppRadius.md.r),
-                border: Border.all(
-                    color: ext.accentGold.withValues(alpha: 0.35)),
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg.w,
+                AppSpacing.md.h,
+                AppSpacing.lg.w,
+                AppSpacing.xxl.h,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.check_circle_outline_rounded,
-                      color: ext.accentGold, size: 18.sp),
-                  SizedBox(width: AppSpacing.sm.w),
-                  Expanded(
-                    child: Text(
-                      'You reviewed ${widget.photographerName}. This is what '
-                      'you wrote — a review stands once published.',
-                      style: TextStyle(
-                          color: ext.greetingColor, fontSize: 14.sp),
+              children: [
+                Text(
+                  '${widget.requestTitle} Review',
+                  style: TextStyle(
+                    color: ext.greetingColor,
+                    fontSize: 15.sp,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.md.h),
+                // Said once, at the top, where somebody reads it before filling
+                // anything in — not as a snackbar after they have.
+                if (_alreadyReviewed) ...[
+                  Container(
+                    padding: EdgeInsets.all(AppSpacing.md.w),
+                    decoration: BoxDecoration(
+                      color: ext.accentGold.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadius.md.r),
+                      border: Border.all(
+                          color: ext.accentGold.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded,
+                            color: ext.accentGold, size: 18.sp),
+                        SizedBox(width: AppSpacing.sm.w),
+                        Expanded(
+                          child: Text(
+                            'You reviewed ${widget.photographerName}. This is what '
+                            'you wrote — a review stands once published.',
+                            style: TextStyle(
+                                color: ext.greetingColor, fontSize: 14.sp),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                  SizedBox(height: AppSpacing.md.h),
                 ],
-              ),
-            ),
-            SizedBox(height: AppSpacing.md.h),
-          ],
-          Container(
-            padding: EdgeInsets.all(AppSpacing.md.w),
-            decoration: BoxDecoration(
-              color: ext.cardSurface,
-              borderRadius: BorderRadius.circular(AppRadius.md.r),
-              border: Border(
-                left: BorderSide(color: ext.accentGold, width: 3),
-              ),
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20.r,
-                  backgroundColor: ext.avatarBackground,
-                  backgroundImage:
-                      (widget.photographerPhotoUrl?.isNotEmpty ?? false)
-                          ? boundedNetworkImage(
-                              context, widget.photographerPhotoUrl!,
-                              diameter: 40.r)
-                          : null,
-                ),
-                SizedBox(width: AppSpacing.md.w),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Container(
+                  padding: EdgeInsets.all(AppSpacing.md.w),
+                  decoration: BoxDecoration(
+                    color: ext.cardSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.md.r),
+                    border: Border(
+                      left: BorderSide(color: ext.accentGold, width: 3),
+                    ),
+                  ),
+                  child: Row(
                     children: [
-                      Text(
-                        widget.photographerName,
-                        style: TextStyle(
-                          color: ext.greetingColor,
-                          fontSize: 14.sp,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      CircleAvatar(
+                        radius: 20.r,
+                        backgroundColor: ext.avatarBackground,
+                        backgroundImage:
+                            (widget.photographerPhotoUrl?.isNotEmpty ?? false)
+                                ? boundedNetworkImage(
+                                    context, widget.photographerPhotoUrl!,
+                                    diameter: 40.r)
+                                : null,
                       ),
-                      PhotographerMeta(
-                        ext: ext,
-                        location: widget.photographerLocation,
-                        followerCount: widget.photographerFollowers,
-                        rating: widget.photographerRating,
+                      SizedBox(width: AppSpacing.md.w),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.photographerName,
+                              style: TextStyle(
+                                color: ext.greetingColor,
+                                fontSize: 14.sp,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            PhotographerMeta(
+                              ext: ext,
+                              location: widget.photographerLocation,
+                              followerCount: widget.photographerFollowers,
+                              rating: widget.photographerRating,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          SizedBox(height: AppSpacing.xl.h),
-          Text(
-            'Rate your experience',
-            style: TextStyle(
-              color: ext.greetingColor,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: AppSpacing.sm.h),
-          Row(
-            children: [
-              for (var star = 1; star <= 5; star++)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _rating = star),
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 8.w),
-                    child: Icon(
-                      star <= _rating
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 32.r,
-                      color: star <= _rating
-                          ? ext.accentGold
-                          : ext.searchHintColor.withValues(alpha: 0.6),
+                SizedBox(height: AppSpacing.xl.h),
+                Text(
+                  'Rate your experience',
+                  style: TextStyle(
+                    color: ext.greetingColor,
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.sm.h),
+                Row(
+                  children: [
+                    for (var star = 1; star <= 5; star++)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _rating = star),
+                        child: Padding(
+                          padding: EdgeInsets.only(right: 8.w),
+                          child: Icon(
+                            star <= _rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 32.r,
+                            color: star <= _rating
+                                ? ext.accentGold
+                                : ext.searchHintColor.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                SizedBox(height: AppSpacing.xl.h),
+                Text(
+                  'Review details',
+                  style: TextStyle(
+                    color: ext.greetingColor,
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.sm.h),
+                TextField(
+                  controller: _comment,
+                  maxLines: 6,
+                  maxLength: 1000,
+                  style: TextStyle(color: ext.greetingColor, fontSize: 14.sp),
+                  decoration: InputDecoration(
+                    hintText: 'Tell others about your experience…',
+                    hintStyle:
+                        TextStyle(color: ext.searchHintColor, fontSize: 14.sp),
+                    filled: true,
+                    fillColor: ext.searchFieldFill,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md.r),
+                      borderSide: BorderSide.none,
                     ),
                   ),
                 ),
-            ],
-          ),
-          SizedBox(height: AppSpacing.xl.h),
-          Text(
-            'Review details',
-            style: TextStyle(
-              color: ext.greetingColor,
-              fontSize: 14.sp,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: AppSpacing.sm.h),
-          TextField(
-            controller: _comment,
-            maxLines: 6,
-            maxLength: 1000,
-            style: TextStyle(color: ext.greetingColor, fontSize: 14.sp),
-            decoration: InputDecoration(
-              hintText: 'Tell others about your experience…',
-              hintStyle: TextStyle(color: ext.searchHintColor, fontSize: 14.sp),
-              filled: true,
-              fillColor: ext.searchFieldFill,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md.r),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          SizedBox(height: AppSpacing.lg.h),
-          SizedBox(
-            height: 52.tapH,
-            child: ElevatedButton(
-              // A review with no stars is not a review; the words are optional.
-              // Once the server has said this person already reviewed this
-              // photographer, the button stays down: every further tap would
-              // fetch the same refusal.
-              onPressed: (_saving || _rating == 0 || _alreadyReviewed)
-                  ? null
-                  : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ext.accentGold,
-                disabledBackgroundColor: ext.accentGold.withValues(alpha: 0.4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999.r),
-                ),
-              ),
-              child: _saving
-                  ? SizedBox(
-                      width: 18.r,
-                      height: 18.r,
-                      child: const CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      _alreadyReviewed ? 'Already Reviewed' : 'Submit Review',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w700,
+                SizedBox(height: AppSpacing.lg.h),
+                SizedBox(
+                  height: 52.tapH,
+                  child: ElevatedButton(
+                    // A review with no stars is not a review; the words are optional.
+                    // Once the server has said this person already reviewed this
+                    // photographer, the button stays down: every further tap would
+                    // fetch the same refusal.
+                    onPressed: (_saving || _rating == 0 || _alreadyReviewed)
+                        ? null
+                        : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: ext.accentGold,
+                      disabledBackgroundColor:
+                          ext.accentGold.withValues(alpha: 0.4),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999.r),
                       ),
                     ),
+                    child: _saving
+                        ? SizedBox(
+                            width: 18.r,
+                            height: 18.r,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _alreadyReviewed
+                                ? 'Already Reviewed'
+                                : 'Submit Review',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15.sp,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
     return page;
   }

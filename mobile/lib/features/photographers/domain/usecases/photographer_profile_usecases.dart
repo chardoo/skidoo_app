@@ -39,7 +39,8 @@ class UploadPhotographerProfilePhotoUseCase {
     required String photographerId,
     required XFile photo,
   }) =>
-      _repository.uploadProfilePhoto(photographerId: photographerId, photo: photo);
+      _repository.uploadProfilePhoto(
+          photographerId: photographerId, photo: photo);
 }
 
 class UploadStudioImageUseCase {
@@ -50,5 +51,6 @@ class UploadStudioImageUseCase {
     required String photographerId,
     required XFile image,
   }) =>
-      _repository.uploadStudioImage(photographerId: photographerId, image: image);
+      _repository.uploadStudioImage(
+          photographerId: photographerId, image: image);
 }

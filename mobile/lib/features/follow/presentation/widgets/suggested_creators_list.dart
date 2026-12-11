@@ -193,7 +193,6 @@ class SuggestedCreatorRow extends StatelessWidget {
                         if (suggestion.isVerified) ...[
                           SizedBox(width: 4.w),
                           VerifiedBadge(
-                            size: 14,
                             category: suggestion.verificationCategory,
                           ),
                         ],
@@ -284,4 +283,3 @@ class _FollowButton extends StatelessWidget {
     );
   }
 }
-

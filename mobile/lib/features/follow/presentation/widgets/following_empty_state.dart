@@ -213,4 +213,3 @@ class _Headline extends StatelessWidget {
     );
   }
 }
-

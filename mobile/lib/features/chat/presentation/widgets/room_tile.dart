@@ -47,8 +47,8 @@ class RoomTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg.w, vertical: 10.h),
+          padding:
+              EdgeInsets.symmetric(horizontal: AppSpacing.lg.w, vertical: 10.h),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -73,7 +73,7 @@ class RoomTile extends StatelessWidget {
                                 // have to learn two marks. What it claims here
                                 // is narrower, hence the label.
                                 const VerifiedBadge(
-                                    size: 14, semanticLabel: 'Official account'),
+                                    semanticLabel: 'Official account'),
                                 SizedBox(width: AppSpacing.xs.w),
                               ],
                               Flexible(
@@ -123,8 +123,9 @@ class RoomTile extends StatelessWidget {
                             style: TextStyle(
                               color: ext.searchHintColor,
                               fontSize: 14.sp,
-                              fontWeight:
-                                  hasUnread ? FontWeight.w500 : FontWeight.normal,
+                              fontWeight: hasUnread
+                                  ? FontWeight.w500
+                                  : FontWeight.normal,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

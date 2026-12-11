@@ -27,8 +27,7 @@ class PhotographerBloc extends Bloc<PhotographerEvent, PhotographerState> {
       PhotographersLoadRequested event, Emitter<PhotographerState> emit) async {
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
-      final photographers =
-          await _getPhotographersUseCase(const NoParams());
+      final photographers = await _getPhotographersUseCase(const NoParams());
       emit(state.copyWith(isLoading: false, photographers: photographers));
     } on NetworkException catch (e) {
       emit(state.copyWith(isLoading: false, errorMessage: e.message));

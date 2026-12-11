@@ -54,8 +54,8 @@ class HeartBurst extends StatelessWidget {
     TweenSequenceItem(tween: ConstantTween(1.0), weight: 25),
     // And a last drift out as it goes, so the fade has movement under it.
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 1.25)
-          .chain(CurveTween(curve: Curves.easeIn)),
+      tween:
+          Tween(begin: 1.0, end: 1.25).chain(CurveTween(curve: Curves.easeIn)),
       weight: 30,
     ),
   ]);
@@ -64,8 +64,8 @@ class HeartBurst extends StatelessWidget {
     TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0), weight: 10),
     TweenSequenceItem(tween: ConstantTween(1.0), weight: 60),
     TweenSequenceItem(
-      tween: Tween(begin: 1.0, end: 0.0)
-          .chain(CurveTween(curve: Curves.easeIn)),
+      tween:
+          Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)),
       weight: 30,
     ),
   ]);
