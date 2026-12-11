@@ -29,6 +29,35 @@ subprojects {
     }
 }
 
+// The SDK every plugin is compiled against, which has to be at least the
+// app's — see `compileSdk` in app/build.gradle.kts, the one place it is
+// chosen. Kept in step by hand because this file cannot read :app's extension
+// before :app is evaluated, and a stale copy fails loudly rather than
+// silently: the AAR metadata check names both numbers.
+val pluginCompileSdk = 37
+
+// Raise plugins that are compiled against an older SDK than the app.
+//
+// `flutter_jailbreak_detection` is built against 33, and a library may not be
+// older than what depends on it: the AAR metadata check fails the release
+// bundle outright. Raising it is the recommended action and is backward
+// compatible — compiling against a newer SDK only widens the APIs available
+// at build time, and leaves `targetSdk`, which decides runtime behaviour,
+// exactly where the plugin put it.
+//
+// Here rather than in the pub cache for the same reason as the Kotlin block
+// above: the cache is not ours, and `flutter pub get` would undo it.
+subprojects {
+    afterEvaluate {
+        val android = extensions.findByName("android")
+            as? com.android.build.gradle.LibraryExtension ?: return@afterEvaluate
+        if (android.compileSdkVersion?.removePrefix("android-")?.toIntOrNull()
+                ?.let { it < pluginCompileSdk } != false) {
+            android.compileSdk = pluginCompileSdk
+        }
+    }
+}
+
 // Fix for older Flutter plugins that don't declare a namespace in their
 // build.gradle (required by AGP 8+), AND for plugins whose source
 // AndroidManifest.xml still has a package= attribute (rejected by AGP 8.3+
@@ -52,6 +81,33 @@ subprojects {
             if (patched != original) {
                 manifestFile.writeText(patched)
             }
+        }
+    }
+}
+
+// Compile the Kotlin in plugins that stopped asking for it under AGP 9.
+//
+// Several Flutter plugins guard their `kotlin-android` apply with a version
+// check — "AGP 9+ has built-in Kotlin support; older versions need the plugin
+// explicitly" — and then add `src/main/kotlin` to the *java* source set. On
+// this toolchain that built-in support does not pick those sources up, so the
+// `.kt` files are never compiled and the class simply is not there:
+//
+//     GeneratedPluginRegistrant.java: cannot find symbol
+//       class ScreenProtectorPlugin
+//
+// which reads as a missing dependency rather than as a module that built
+// without its own source. Applying the plugin ourselves is the fix, and it
+// lives here rather than in the pub cache because the pub cache is not ours
+// — `flutter pub get` would undo it, on a machine that is not this one.
+//
+// Only where there is Kotlin to compile and nothing has claimed it already,
+// so a plugin that handles its own Kotlin is untouched.
+subprojects {
+    plugins.withId("com.android.library") {
+        val hasKotlinSource = project.file("src/main/kotlin").isDirectory
+        if (hasKotlinSource && !plugins.hasPlugin("org.jetbrains.kotlin.android")) {
+            apply(plugin = "org.jetbrains.kotlin.android")
         }
     }
 }

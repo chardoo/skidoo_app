@@ -16,7 +16,19 @@ if (keystoreFile.exists()) {
 
 android {
     namespace = "com.skidoo.app"
-    compileSdk = flutter.compileSdkVersion
+    // Pinned above `flutter.compileSdkVersion`, which is 36 on this Flutter.
+    //
+    // `permission_handler_android` is built against 37 and its AAR metadata
+    // says so, which fails the release bundle outright rather than warning.
+    // The same rule as the NDK line below: compile against the highest any
+    // plugin asks for, because compiling against a newer SDK is backward
+    // compatible — it only widens the APIs available at build time.
+    //
+    // Deliberately *not* `targetSdk`, which is the one that opts the app into
+    // new runtime behaviour and is a decision about how the app behaves on a
+    // new Android rather than about what it can be built with. That stays on
+    // Flutter's default.
+    compileSdk = 37
     // Use the highest NDK any plugin requires (jni needs 28.2); backward compatible.
     ndkVersion = "28.2.13676358"
 
@@ -72,6 +84,35 @@ android {
             // anything reached only by reflection or only from native code
             // looks unreachable to R8, and the failure arrives at runtime, in
             // release, on somebody's phone.
+            // Native debug symbols: declared, because the default moved.
+            //
+            // **They cannot be turned off.** Flutter checks the finished
+            // bundle for `libflutter.so.sym` and `libapp.so.sym` and fails
+            // the build when they are missing — it reads their presence as
+            // proof that AGP stripped the `.so` files that do ship. Set this
+            // to "NONE" and `flutter build appbundle` exits 1 with "failed to
+            // strip debug symbols from native libraries", *after* Gradle has
+            // already written a bundle, so the file on disk looks like a
+            // success and is not one.
+            //
+            // "SYMBOL_TABLE" rather than AGP 9's "FULL" default, and measured
+            // rather than assumed: it makes **no difference to the size here**
+            // (~95 MB of `.sym` either way, because AGP extracts whatever is
+            // in Flutter's prebuilt libraries). It is declared anyway so this
+            // stops being whatever the next AGP decides — which is how the
+            // uploaded bundle went from ~40 MB to 82 MB without anyone
+            // changing a packaging setting.
+            //
+            // That 82 MB is the *upload*. None of it reaches a device: the
+            // symbols live in BUNDLE-METADATA for Play to symbolicate native
+            // crashes with, and an arm64 phone is served about 34 MB. The
+            // lever for the upload, if one is ever wanted, is dropping the
+            // x86_64 ABI — emulators and a few Chromebooks — which is a
+            // distribution decision rather than a packaging one.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

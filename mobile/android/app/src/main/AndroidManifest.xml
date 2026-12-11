@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- ── Network ──────────────────────────────────────────────────────────── -->
     <!-- HTTP/HTTPS API calls, WebSocket, Firebase, WebView payment gateway -->
@@ -15,8 +16,17 @@
     <!-- ── Storage (legacy — API ≤ 29) ─────────────────────────────────────── -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- 29, not the 28 `camera_android_camerax` declares.
+         Both are ceilings on a permission Android stopped granting after
+         scoped storage, and the merger refuses to pick between two values
+         rather than taking the higher one. Ours is the one that matters:
+         saving a photograph to the gallery on an API 29 device needs this,
+         and deferring to the plugin's 28 would drop the permission on
+         exactly those devices. The plugin only ever reads frames from the
+         camera and never writes a file, so it has no stake in the ceiling. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+        android:maxSdkVersion="29"
+        tools:replace="android:maxSdkVersion" />
 
     <!-- ── Media (API ≥ 33 — READ_EXTERNAL_STORAGE was split) ──────────────── -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
